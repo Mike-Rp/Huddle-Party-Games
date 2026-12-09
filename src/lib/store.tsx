@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { whoLikelyQuestions, type WhoLikelyQuestion } from '@/data/whoLikelyQuestions'
 import { playSound, vibrate, type FeedbackKind } from './feedback'
 import type { GameId } from './games'
+import { readMediaQuery, subscribeMediaQuery } from './mediaQuery'
 import { isBoolean, isContentMode, isHowtoPreferences, isPlayers, isThemePreference, readPersistent, writePersistent, type Validator } from './persistence'
 
 import { addNormalizedPlayer, DEFAULT_PLAYERS, normalizePlayers, renameNormalizedPlayer, type Player } from './players'
@@ -161,14 +162,8 @@ export function useStore() {
 }
 
 export function useMediaQuery(query: string) {
-  const [match, setMatch] = useState(() => window.matchMedia?.(query).matches ?? false)
-  useEffect(() => {
-    const mq = window.matchMedia(query)
-    const on = () => setMatch(mq.matches)
-    on()
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [query])
+  const [match, setMatch] = useState(() => readMediaQuery(query))
+  useEffect(() => subscribeMediaQuery(query, setMatch), [query])
   return match
 }
 
