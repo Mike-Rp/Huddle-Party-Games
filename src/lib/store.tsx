@@ -4,31 +4,12 @@ import { playSound, vibrate, type FeedbackKind } from './feedback'
 import type { GameId } from './games'
 import { isBoolean, isContentMode, isHowtoPreferences, isPlayers, isThemePreference, readPersistent, writePersistent, type Validator } from './persistence'
 
-export type Player = { id: string; name: string; color: number }
+import { addNormalizedPlayer, DEFAULT_PLAYERS, normalizePlayers, renameNormalizedPlayer, type Player } from './players'
+export { AVATAR_COLORS, avatarGradient, type Player } from './players'
 export type ContentMode = 'family' | 'friends' | 'after-dark'
 export type WhoPack = 'family' | 'friends'
 export type Haunt = { id: string; playerId: string; questionId: number; text: string }
 export type Stats = { rounds: number; flipsWon: number; flipsLost: number }
-
-export const AVATAR_COLORS: [string, string][] = [
-  ['#FF5A4E', '#FF9A62'],
-  ['#7C4DFF', '#C084FC'],
-  ['#F59E0B', '#FCD34D'],
-  ['#10B981', '#5EEAD4'],
-  ['#2563EB', '#7DD3FC'],
-  ['#EC4899', '#F9A8D4'],
-  ['#0D9488', '#99F6E4'],
-  ['#4F46E5', '#A5B4FC'],
-  ['#E11D48', '#FDA4AF'],
-  ['#65A30D', '#D9F99D'],
-]
-
-const DEFAULT_PLAYERS: Player[] = [
-  { id: 'p1', name: 'Maya', color: 0 },
-  { id: 'p2', name: 'Leo', color: 1 },
-  { id: 'p3', name: 'Ava', color: 2 },
-  { id: 'p4', name: 'Sam', color: 3 },
-]
 
 type Store = {
   players: Player[]
@@ -62,8 +43,8 @@ type Store = {
 
 const StoreContext = createContext<Store | null>(null)
 
-function usePersistent<T>(key: string, initial: T | (() => T), validate: Validator<T>) {
-  const [value, setValue] = useState<T>(() => readPersistent(key, initial, validate))
+function usePersistent<T>(key: string, initial: T | (() => T), validate: Validator<T>, normalize?: (value: unknown) => unknown) {
+  const [value, setValue] = useState<T>(() => readPersistent(key, initial, validate, normalize))
   useEffect(() => {
     writePersistent(key, value)
   }, [key, value])
@@ -73,7 +54,7 @@ function usePersistent<T>(key: string, initial: T | (() => T), validate: Validat
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [players, setPlayers] = usePersistent<Player[]>('players', DEFAULT_PLAYERS, isPlayers)
+  const [players, setPlayers] = usePersistent<Player[]>('players', DEFAULT_PLAYERS, isPlayers, (value) => normalizePlayers(value, DEFAULT_PLAYERS))
   const [themePref, setThemePref] = usePersistent<'light' | 'dark' | null>('themePref', null, isThemePreference)
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
   const theme: 'light' | 'dark' = themePref ?? (systemDark ? 'dark' : 'light')
@@ -105,15 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const addPlayer = useCallback(
     (name: string) => {
-      const trimmed = name.trim().slice(0, 16)
-      if (!trimmed) return
-      setPlayers((prev) => {
-        if (prev.length >= 12) return prev
-        const used = new Set(prev.map((p) => p.color))
-        let color = AVATAR_COLORS.findIndex((_, i) => !used.has(i))
-        if (color < 0) color = prev.length % AVATAR_COLORS.length
-        return [...prev, { id: uid(), name: trimmed, color }]
-      })
+      setPlayers((prev) => addNormalizedPlayer(prev, name))
     },
     [setPlayers],
   )
@@ -121,12 +94,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const removePlayer = useCallback((id: string) => setPlayers((prev) => prev.filter((p) => p.id !== id)), [setPlayers])
   const renamePlayer = useCallback(
     (id: string, name: string) => {
-      const trimmed = name.trim().slice(0, 16)
-      if (trimmed) setPlayers((prev) => prev.map((p) => (p.id === id ? { ...p, name: trimmed } : p)))
+      setPlayers((prev) => renameNormalizedPlayer(prev, id, name))
     },
     [setPlayers],
   )
-  const replacePlayers = useCallback((next: Player[]) => setPlayers(next.slice(0, 12)), [setPlayers])
+  const replacePlayers = useCallback((next: Player[]) => setPlayers(normalizePlayers(next)), [setPlayers])
 
   const drawWhoLikely = useCallback((pack: WhoPack) => {
     const pool = whoLikelyQuestions.filter((q) => pack === 'friends' || q.pack === 'all')
@@ -186,11 +158,6 @@ export function useStore() {
   const s = useContext(StoreContext)
   if (!s) throw new Error('useStore must be used inside StoreProvider')
   return s
-}
-
-export const avatarGradient = (color: number) => {
-  const [a, b] = AVATAR_COLORS[color % AVATAR_COLORS.length]
-  return `linear-gradient(135deg, ${a}, ${b})`
 }
 
 export function useMediaQuery(query: string) {

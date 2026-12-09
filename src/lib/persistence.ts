@@ -1,5 +1,6 @@
-import type { ContentMode, Player } from './store'
+import type { ContentMode } from './store'
 import type { GameId } from './games'
+export { isPlayers } from './players.ts'
 
 export type Validator<T> = (value: unknown) => value is T
 
@@ -21,19 +22,13 @@ export const isHowtoPreferences = (value: unknown): value is Partial<Record<Game
     gameIds.some((id) => id === key) && isBoolean(hidden),
   )
 
-// Player normalization is separate; reject data that cannot support the current store operations.
-export const isPlayers = (value: unknown): value is Player[] =>
-  Array.isArray(value) && value.every((player: unknown) =>
-    isRecord(player) && typeof player.id === 'string' && typeof player.name === 'string' &&
-    typeof player.color === 'number' && Number.isInteger(player.color) && player.color >= 0,
-  )
-
-export function readPersistent<T>(key: string, initial: T | (() => T), validate: Validator<T>): T {
+export function readPersistent<T>(key: string, initial: T | (() => T), validate: Validator<T>, normalize?: (value: unknown) => unknown): T {
   try {
     const raw = localStorage.getItem(`huddle:${key}`)
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw)
-      if (validate(parsed)) return parsed
+      const candidate = normalize ? normalize(parsed) : parsed
+      if (validate(candidate)) return candidate
     }
   } catch {
     // Storage may be blocked or contain malformed JSON; keep the app usable in memory.

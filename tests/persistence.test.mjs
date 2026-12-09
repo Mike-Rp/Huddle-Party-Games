@@ -4,6 +4,7 @@ import {
   isBoolean, isContentMode, isHowtoPreferences, isPlayers, isThemePreference,
   readPersistent, writePersistent,
 } from '../src/lib/persistence.ts'
+import { DEFAULT_PLAYERS, normalizePlayers } from '../src/lib/players.ts'
 
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 afterEach(() => {
@@ -112,4 +113,25 @@ test('player shape validation preserves valid rosters and rejects unusable data'
     mockStorage(JSON.stringify(value))
     assert.deepEqual(readPersistent('players', [], isPlayers), [])
   }
+})
+
+test('saved player loading normalizes recoverable data before validation', () => {
+  const load = () => readPersistent('players', DEFAULT_PLAYERS, isPlayers, (value) => normalizePlayers(value, DEFAULT_PLAYERS))
+  mockStorage(JSON.stringify([
+    { id: 'p1', name: ' Maya ', color: -1 },
+    { id: 'p1', name: 'abcdefghijklmnopq', color: 99 },
+    { name: ' ' },
+  ]))
+  const players = load()
+  assert.equal(players.length, 2)
+  assert.equal(players[0].name, 'Maya')
+  assert.equal(players[1].name, 'abcdefghijklmnop')
+  assert.notEqual(players[0].id, players[1].id)
+  assert.ok(isPlayers(players))
+  for (const raw of ['null', '{}', '{']) {
+    mockStorage(raw)
+    assert.deepEqual(load(), DEFAULT_PLAYERS)
+  }
+  mockStorage('[]')
+  assert.deepEqual(load(), [])
 })
