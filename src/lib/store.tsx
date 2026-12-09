@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { whoLikelyQuestions, type WhoLikelyQuestion } from '@/data/whoLikelyQuestions'
 import { playSound, vibrate, type FeedbackKind } from './feedback'
 import type { GameId } from './games'
+import { isBoolean, isContentMode, isHowtoPreferences, isPlayers, isThemePreference, readPersistent, writePersistent, type Validator } from './persistence'
 
 export type Player = { id: string; name: string; color: number }
 export type ContentMode = 'family' | 'friends' | 'after-dark'
@@ -61,22 +62,10 @@ type Store = {
 
 const StoreContext = createContext<Store | null>(null)
 
-function usePersistent<T>(key: string, initial: T | (() => T)) {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const raw = localStorage.getItem(`huddle:${key}`)
-      if (raw != null) return JSON.parse(raw) as T
-    } catch {
-      // ignore
-    }
-    return typeof initial === 'function' ? (initial as () => T)() : initial
-  })
+function usePersistent<T>(key: string, initial: T | (() => T), validate: Validator<T>) {
+  const [value, setValue] = useState<T>(() => readPersistent(key, initial, validate))
   useEffect(() => {
-    try {
-      localStorage.setItem(`huddle:${key}`, JSON.stringify(value))
-    } catch {
-      // ignore
-    }
+    writePersistent(key, value)
   }, [key, value])
   return [value, setValue] as const
 }
@@ -84,16 +73,16 @@ function usePersistent<T>(key: string, initial: T | (() => T)) {
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [players, setPlayers] = usePersistent<Player[]>('players', DEFAULT_PLAYERS)
-  const [themePref, setThemePref] = usePersistent<'light' | 'dark' | null>('themePref', null)
+  const [players, setPlayers] = usePersistent<Player[]>('players', DEFAULT_PLAYERS, isPlayers)
+  const [themePref, setThemePref] = usePersistent<'light' | 'dark' | null>('themePref', null, isThemePreference)
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
   const theme: 'light' | 'dark' = themePref ?? (systemDark ? 'dark' : 'light')
-  const [sound, setSound] = usePersistent('sound', true)
-  const [haptics, setHaptics] = usePersistent('haptics', true)
-  const [contentMode, setContentMode] = usePersistent<ContentMode>('contentMode', 'family')
-  const [howtoHidden, setHidden] = usePersistent<Partial<Record<GameId, boolean>>>('howtoHidden', {})
-  const [ageVerified, setAgeVerified] = usePersistent('ageVerified', false)
-  const [nonAlcohol, setNonAlcohol] = usePersistent('nonAlcohol', false)
+  const [sound, setSound] = usePersistent('sound', true, isBoolean)
+  const [haptics, setHaptics] = usePersistent('haptics', true, isBoolean)
+  const [contentMode, setContentMode] = usePersistent<ContentMode>('contentMode', 'family', isContentMode)
+  const [howtoHidden, setHidden] = usePersistent<Partial<Record<GameId, boolean>>>('howtoHidden', {}, isHowtoPreferences)
+  const [ageVerified, setAgeVerified] = usePersistent('ageVerified', false, isBoolean)
+  const [nonAlcohol, setNonAlcohol] = usePersistent('nonAlcohol', false, isBoolean)
 
   // Session-only state: resets when the tab closes.
   const [stats, setStats] = useState<Stats>({ rounds: 0, flipsWon: 0, flipsLost: 0 })
