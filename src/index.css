@@ -1,0 +1,178 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Components use these only; never hard-coded white/black. */
+:root {
+  --bg: #f5f5f7;
+  --bg-game: #f5f5f7;
+  --surface: #ffffff;
+  --surface-2: #f0f0f3;
+  --surface-3: #e5e5ea;
+  --fg: #1d1d1f;
+  --fg-2: rgba(60, 60, 67, 0.72);
+  --sep: rgba(60, 60, 67, 0.18);
+  --bar: rgba(255, 255, 255, 0.78);
+  --btn: #1d1d1f;
+  --btn-fg: #ffffff;
+  --btn-2: rgba(0, 0, 0, 0.07);
+  --btn-2-fg: #1d1d1f;
+  --on-accent: #1d1d1f;
+  color-scheme: light;
+}
+html.dark {
+  --bg: #000000;
+  --bg-game: #0a0a0f;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --fg: #ffffff;
+  --fg-2: rgba(235, 235, 245, 0.72);
+  --sep: rgba(84, 84, 88, 0.6);
+  --bar: rgba(28, 28, 30, 0.72);
+  --btn: #ffffff;
+  --btn-fg: #000000;
+  --btn-2: rgba(255, 255, 255, 0.14);
+  --btn-2-fg: #ffffff;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-game: var(--bg-game);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-sep: var(--sep);
+  --color-bar: var(--bar);
+  --color-btn: var(--btn);
+  --color-btn-fg: var(--btn-fg);
+  --color-btn-2: var(--btn-2);
+  --color-btn-2-fg: var(--btn-2-fg);
+  --color-on-accent: var(--on-accent);
+}
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', system-ui, sans-serif;
+}
+
+@utility shadow-soft {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 6px 16px -6px rgb(0 0 0 / 0.08),
+    0 18px 40px -18px rgb(0 0 0 / 0.14);
+}
+
+@utility shadow-lift {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 12px 28px -10px rgb(0 0 0 / 0.28),
+    0 30px 60px -30px rgb(0 0 0 / 0.4);
+}
+
+@utility glass {
+  background: var(--bar);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* Floating bottom action area: fades into the page, clears the mobile browser toolbar. */
+@layer components {
+  .action-dock {
+    background: linear-gradient(to top, var(--bg-game) 55%, transparent);
+    padding-top: 24px;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+  }
+  @media (max-width: 639px) {
+    .action-dock {
+      padding-bottom: calc(env(safe-area-inset-bottom) + 76px);
+    }
+  }
+  @media (display-mode: standalone) {
+    .action-dock {
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility animate-marquee {
+  animation: marquee 70s linear infinite;
+}
+
+@utility no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@utility preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@utility backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    transition:
+      background-color 300ms ease,
+      color 300ms ease;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+  :focus-visible {
+    outline: 2px solid #0a84ff;
+    outline-offset: 2px;
+  }
+}
+
+/* Surfaces separate with a hairline in dark mode instead of a shadow. */
+html.dark .shadow-soft {
+  box-shadow: 0 0 0 0.5px var(--sep);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+}

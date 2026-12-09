@@ -1,0 +1,10 @@
+{
+  "description": "Play pass-and-play party games with friends and family on one shared device, from secret reveals and conversation cards to playful challenges.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
