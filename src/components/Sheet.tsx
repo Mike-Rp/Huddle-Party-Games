@@ -1,12 +1,18 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useMediaQuery } from '@/lib/store'
+import { manageDialogFocus } from '@/lib/dialogFocus'
 
 type Props = { open: boolean; onClose?: () => void; children: ReactNode; label: string; className?: string; maxWidth?: number }
 
 export default function Sheet({ open, onClose, children, label, className = '', maxWidth = 560 }: Props) {
   const desktop = useMediaQuery('(min-width: 640px)')
   const reduce = useReducedMotion()
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (open && dialogRef.current) return manageDialogFocus(dialogRef.current)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -36,7 +42,9 @@ export default function Sheet({ open, onClose, children, label, className = '', 
             onClick={onClose}
           />
           <motion.div
+            ref={dialogRef}
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-label={label}
             initial={hidden}
