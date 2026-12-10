@@ -70,13 +70,15 @@ export default function HowToPlay({ game, open, onClose }: Props) {
             </motion.div>
           </AnimatePresence>
           <span className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-white/50 sm:hidden" />
-          <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-black/20 py-1 pl-1 pr-3 text-[13px] font-semibold text-white backdrop-blur-md">
-            <GameTile game={meta} size={24} />
-            How to play
+          <div className="absolute inset-x-4 top-3 z-10 flex items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 rounded-full bg-black/20 py-1 pl-1 pr-3 text-[13px] font-semibold text-white backdrop-blur-md">
+              <GameTile game={meta} size={24} />
+              How to play
+            </div>
+            <Button variant="dark" size="sm" onClick={onClose} className="shrink-0 bg-black/25 backdrop-blur-md">
+              Skip
+            </Button>
           </div>
-          <Button variant="dark" size="sm" onClick={onClose} className="absolute right-3 top-3 bg-black/25 backdrop-blur-md">
-            Skip
-          </Button>
         </motion.div>
 
         {/* Copy */}
