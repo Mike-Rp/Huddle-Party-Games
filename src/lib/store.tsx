@@ -34,7 +34,7 @@ type Store = {
   howtoHidden: Partial<Record<GameId, boolean>>
   setHowtoHidden: (game: GameId, hidden: boolean) => void
   howtoSeen: Partial<Record<GameId, boolean>>
-  markHowtoSeen: (game: GameId) => void
+  markHowtoSeen: (game: GameId) => boolean
   ageVerified: boolean
   setAgeVerified: (v: boolean) => void
   nonAlcohol: boolean
@@ -70,7 +70,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [stats, setStats] = useState<Stats>({ rounds: 0, flipsWon: 0, flipsLost: 0 })
   const [haunted, setHaunted] = useState<Haunt[]>([])
   const [howtoSeen, setHowtoSeen] = useState<Partial<Record<GameId, boolean>>>({})
+  const claimedHowtos = useRef(new Set<GameId>())
   const usedWho = useRef(new Set<number>())
+
+  // Claim synchronously so effect replay or another consumer cannot open the same game twice.
+  const markHowtoSeen = useCallback((game: GameId) => {
+    if (claimedHowtos.current.has(game)) return false
+    claimedHowtos.current.add(game)
+    setHowtoSeen((prev) => ({ ...prev, [game]: true }))
+    return true
+  }, [setHowtoSeen])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -142,14 +151,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       howtoHidden,
       setHowtoHidden: (g, v) => setHidden((prev) => ({ ...prev, [g]: v })),
       howtoSeen,
-      markHowtoSeen: (g) => setHowtoSeen((prev) => ({ ...prev, [g]: true })),
+      markHowtoSeen,
       ageVerified,
       setAgeVerified,
       nonAlcohol,
       setNonAlcohol,
       feedback,
     }),
-    [players, addPlayer, removePlayer, renamePlayer, replacePlayers, theme, sound, setSound, haptics, setHaptics, contentMode, setContentMode, stats, setThemePref, haunted, drawWhoLikely, howtoHidden, setHidden, howtoSeen, ageVerified, setAgeVerified, nonAlcohol, setNonAlcohol, feedback],
+    [players, addPlayer, removePlayer, renamePlayer, replacePlayers, theme, sound, setSound, haptics, setHaptics, contentMode, setContentMode, stats, setThemePref, haunted, drawWhoLikely, howtoHidden, setHidden, howtoSeen, markHowtoSeen, ageVerified, setAgeVerified, nonAlcohol, setNonAlcohol, feedback],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
