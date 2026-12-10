@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
+    "validate:data": "node scripts/validate-data.ts",
     "test:ui": "vitest run",
     "preview": "vite preview",
     "format": "oxfmt"

@@ -1,6 +1,8 @@
 import { Footprints, Gamepad2, Globe, Hamburger, MicVocal, Music, Shuffle, Sparkles, Trophy, VenetianMask, Wine, type LucideIcon } from 'lucide-react'
 import { ADULT_CATEGORIES, IMPOSTOR_CATEGORIES, impostorWords, type ImpostorEntry } from '@/data/impostorWords'
 import { shuffle, type ContentMode } from './store'
+import { maxImpostors } from './impostorLimits'
+export { maxImpostors } from './impostorLimits'
 
 export const RANDOM = 'Random'
 export const SURPRISE = 'Surprise me'
@@ -22,15 +24,6 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
 /** Liquor Brands only appears in Friends and After Dark modes. */
 export function allowedCategories(mode: ContentMode) {
   return IMPOSTOR_CATEGORIES.filter((c) => mode !== 'family' || !ADULT_CATEGORIES.includes(c))
-}
-
-/** 3 players = 1 impostor; 4 to 6 = up to 3; 7 to 12 = up to 4. */
-export function maxImpostors(players: number) {
-  if (!Number.isFinite(players) || players < 3) return 0
-  const count = Math.floor(players)
-  if (count <= 3) return 1
-  if (count <= 6) return 3
-  return 4
 }
 
 export type RoundDeal = { entry: ImpostorEntry; clues: string[]; showCategory: boolean }
