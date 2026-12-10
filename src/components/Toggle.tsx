@@ -1,15 +1,18 @@
 import { motion } from 'motion/react'
+import { useId } from 'react'
 
 type Props = { checked: boolean; onChange: (v: boolean) => void; label: string; accent?: string; disabled?: boolean; showLabel?: boolean; className?: string }
 
 export default function Toggle({ checked, onChange, label, accent = '#34C759', disabled, showLabel = true, className = '' }: Props) {
+  const labelId = useId()
   return (
     <label className={`inline-flex select-none items-center gap-3 ${disabled ? 'opacity-50' : 'cursor-pointer'} ${className}`}>
-      {showLabel && <span className="text-[14px] font-medium">{label}</span>}
+      {showLabel && <span id={labelId} className="text-[14px] font-medium">{label}</span>}
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-labelledby={showLabel ? labelId : undefined}
         aria-label={showLabel ? undefined : label}
         disabled={disabled}
         onClick={() => onChange(!checked)}
