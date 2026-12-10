@@ -1,10 +1,10 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { Crown, Star } from 'lucide-react'
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 
 export type CoinSide = 'heads' | 'tails'
 
-/** Imperative API so any game can trigger a flip: `ref.current.flip()` resolves with the side it landed on. */
+/** Flips resolve with their chosen side, including interrupted flips; interruption skips onResult. */
 export type CoinFlipHandle = {
   flip: (forced?: CoinSide) => Promise<CoinSide>
 }
@@ -20,7 +20,37 @@ type Props = {
   className?: string
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+function wait(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) { resolve(false); return }
+    const finish = (completed: boolean) => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
+      resolve(completed)
+    }
+    const abort = () => finish(false)
+    const timer = setTimeout(() => finish(true), ms)
+    signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+function waitForAnimation(animation: ReturnType<typeof animate>, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const abort = () => resolve(false)
+    if (signal.aborted) resolve(false)
+    else signal.addEventListener('abort', abort, { once: true })
+    // Keep rejection handlers attached even if stopping an animation never settles it.
+    animation.then(() => {
+      signal.removeEventListener('abort', abort)
+      resolve(!signal.aborted)
+    }, () => {
+      signal.removeEventListener('abort', abort)
+      reject(new Error('Coin flip animation failed'))
+    })
+  })
+}
+
+type FlipRun = { promise: Promise<CoinSide>; cancel: () => void; demo: boolean }
 
 function Face({ side, size, from, to }: { side: CoinSide; size: number; from: string; to: string }) {
   const Icon = side === 'heads' ? Crown : Star
@@ -49,56 +79,112 @@ const CoinFlip = forwardRef<CoinFlipHandle, Props>(function CoinFlip({ size = 16
   const rot = useMotionValue(0)
   const y = useMotionValue(0)
   const reduce = useReducedMotion()
-  const busy = useRef<Promise<CoinSide> | null>(null)
+  const busy = useRef<FlipRun | null>(null)
+  const mounted = useRef(false)
   const shadowScale = useTransform(y, [-size * 1.2, 0], [0.45, 1])
   const shadowOpacity = useTransform(y, [-size * 1.2, 0], [0.12, 0.35])
   const cb = useRef({ onFlipStart, onResult })
   cb.current = { onFlipStart, onResult }
 
-  const flip = useCallback(
-    (forced?: CoinSide) => {
-      if (busy.current) return busy.current
-      const run = (async () => {
-        const side: CoinSide = forced ?? (Math.random() < 0.5 ? 'heads' : 'tails')
-        cb.current.onFlipStart?.()
-        const base = Math.ceil(rot.get() / 360) * 360
-        const target = base + 360 * 5 + (side === 'tails' ? 180 : 0)
-        if (reduce) {
-          rot.set(target)
-          await wait(300)
-        } else {
-          await Promise.all([
-            animate(rot, target, { duration: 1.5, ease: [0.15, 0.6, 0.25, 1] }),
-            animate(y, [0, -size * 1.1, 0], { duration: 1.5, times: [0, 0.42, 1], ease: ['easeOut', 'easeIn'] }),
-          ])
-          await animate(y, [0, -size * 0.08, 0], { duration: 0.28, ease: 'easeOut' })
+  const beginFlip = useCallback(
+    (forced?: CoinSide, isDemo = false) => {
+      if (busy.current) return busy.current.promise
+      const side: CoinSide = forced ?? (Math.random() < 0.5 ? 'heads' : 'tails')
+      if (!mounted.current) return Promise.resolve(side)
+      const controller = new AbortController()
+      const animations = new Set<{ stop: () => void }>()
+      let settled = false
+      let resolve!: (side: CoinSide) => void
+      let reject!: (error: unknown) => void
+      const promise = new Promise<CoinSide>((res, rej) => { resolve = res; reject = rej })
+      const base = Math.ceil(rot.get() / 360) * 360
+      const target = base + 360 * 5 + (side === 'tails' ? 180 : 0)
+      const stop = () => {
+        controller.abort()
+        for (const animation of animations) {
+          try { animation.stop() } catch { /* Settlement must not depend on animation cleanup. */ }
         }
-        busy.current = null
-        cb.current.onResult?.(side)
-        return side
-      })()
+        animations.clear()
+      }
+      const release = () => { if (busy.current === run) busy.current = null }
+      const run: FlipRun = {
+        promise,
+        demo: isDemo,
+        cancel: () => {
+          if (settled) return
+          settled = true
+          stop()
+          if (mounted.current) { rot.set(target); y.set(0) }
+          release()
+          resolve(side)
+        },
+      }
+      const play = async (animation: ReturnType<typeof animate>) => {
+        animations.add(animation)
+        try { return await waitForAnimation(animation, controller.signal) }
+        finally { animations.delete(animation) }
+      }
+      // Publish the guard before callbacks, which can synchronously request another flip.
       busy.current = run
-      return run
+      void (async () => {
+        try {
+          cb.current.onFlipStart?.()
+          if (settled) return
+          if (reduce) {
+            rot.set(target)
+            if (!await wait(300, controller.signal)) return
+          } else {
+            const completed = await Promise.all([
+              play(animate(rot, target, { duration: 1.5, ease: [0.15, 0.6, 0.25, 1] })),
+              play(animate(y, [0, -size * 1.1, 0], { duration: 1.5, times: [0, 0.42, 1], ease: ['easeOut', 'easeIn'] })),
+            ])
+            if (settled || completed.some((done) => !done)) return
+            if (!await play(animate(y, [0, -size * 0.08, 0], { duration: 0.28, ease: 'easeOut' }))) return
+          }
+          if (settled) return
+          settled = true
+          release()
+          cb.current.onResult?.(side)
+          resolve(side)
+        } catch (error: unknown) {
+          settled = true
+          stop()
+          release()
+          reject(error)
+        }
+      })()
+      return promise
     },
     [reduce, rot, y, size],
   )
+
+  const flip = useCallback((forced?: CoinSide) => beginFlip(forced), [beginFlip])
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => {
+      busy.current?.cancel()
+      mounted.current = false
+    }
+  }, [demo, reduce, size])
 
   useImperativeHandle(ref, () => ({ flip }), [flip])
 
   useEffect(() => {
     if (!demo || reduce) return
-    let alive = true
-    ;(async () => {
-      await wait(400)
-      while (alive) {
-        await flip()
-        await wait(1100)
+    const controller = new AbortController()
+    void (async () => {
+      if (!await wait(400, controller.signal)) return
+      while (!controller.signal.aborted) {
+        try { await beginFlip(undefined, true) } catch { return }
+        if (!await wait(1100, controller.signal)) return
       }
     })()
     return () => {
-      alive = false
+      controller.abort()
+      if (busy.current?.demo) busy.current.cancel()
     }
-  }, [demo, reduce, flip])
+  }, [demo, reduce, beginFlip])
 
   return (
     <div className={`relative inline-flex flex-col items-center ${className}`} style={{ width: size, height: size * 1.18 }}>
