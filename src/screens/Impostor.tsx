@@ -16,6 +16,7 @@ import Verdict from '@/components/impostor/Verdict'
 import ImpostorRoom from './ImpostorRoom'
 import { useStore, type Player } from '@/lib/store'
 import { useHowTo } from '@/lib/useHowTo'
+import { useDiscussionTimer } from '@/lib/useDiscussionTimer'
 import { GAMES, gradient } from '@/lib/games'
 import { CATEGORY_ICONS, RANDOM, SURPRISE, allowedCategories, checkWinner, dealRound, maxImpostors, pickImpostors } from '@/lib/impostor'
 import { DISCUSSION_SECONDS, STORAGE_KEY, loadImpostorState, type State, type Phase, type Mode } from '@/lib/impostorSession'
@@ -139,19 +140,16 @@ export default function Impostor() {
   }, [s])
 
   // Discussion timer: only ticks on the discussion screen; resumes paused after refresh.
-  useEffect(() => {
-    if (!running || s.phase !== 'discuss') return
-    const id = setInterval(() => setS((prev) => ({ ...prev, timerLeft: Math.max(0, prev.timerLeft - 1) })), 1000)
-    return () => clearInterval(id)
-  }, [running, s.phase])
-
-  // Expiry never forces a vote: stop the clock and give a soft cue.
-  useEffect(() => {
-    if (running && s.timerLeft === 0) {
+  useDiscussionTimer(
+    s.timerLeft,
+    running && s.phase === 'discuss',
+    (timerLeft) => setS((prev) => prev.timerLeft === timerLeft ? prev : { ...prev, timerLeft }),
+    () => {
+      // Expiry never forces a vote: stop the clock and give a soft cue.
       setRunning(false)
       feedback('reveal')
-    }
-  }, [running, s.timerLeft, feedback])
+    },
+  )
 
   const rosterOk = players.length >= 3 && players.length <= 12
   const maxImp = maxImpostors(Math.max(players.length, 3))
