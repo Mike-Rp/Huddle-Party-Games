@@ -26,8 +26,10 @@ export function allowedCategories(mode: ContentMode) {
 
 /** 3 players = 1 impostor; 4 to 6 = up to 3; 7 to 12 = up to 4. */
 export function maxImpostors(players: number) {
-  if (players <= 3) return 1
-  if (players <= 6) return 3
+  if (!Number.isFinite(players) || players < 3) return 0
+  const count = Math.floor(players)
+  if (count <= 3) return 1
+  if (count <= 6) return 3
   return 4
 }
 
@@ -52,17 +54,26 @@ export function dealRound(choice: string, mode: ContentMode, impostorCount: numb
   return { entry, clues: shuffle(entry.clues).slice(0, impostorCount), showCategory: choice !== SURPRISE }
 }
 
+function uniquePlayerIds(ids: string[]): string[] {
+  return [...new Set(ids.filter((id) => typeof id === 'string' && id.trim().length > 0))]
+}
+
+/** Clamp requests to the documented limit, counting each player only once. */
 export function pickImpostors(playerIds: string[], count: number) {
-  return shuffle(playerIds).slice(0, count)
+  if (!Number.isFinite(count) || count <= 0) return []
+  const unique = uniquePlayerIds(playerIds)
+  const limit = Math.min(Math.floor(count), maxImpostors(unique.length))
+  return limit > 0 ? shuffle(unique).slice(0, limit) : []
 }
 
 export type Winner = 'civilians' | 'impostors' | null
 
 /** Civilians win once every impostor is out. Impostors win at two players left with an impostor still in. */
 export function checkWinner(aliveIds: string[], impostorIds: string[]): Winner {
-  const impostorsLeft = aliveIds.filter((id) => impostorIds.includes(id)).length
+  const alive = uniquePlayerIds(aliveIds)
+  const impostorsLeft = alive.filter((id) => impostorIds.includes(id)).length
   if (impostorsLeft === 0) return 'civilians'
-  if (aliveIds.length <= 2) return 'impostors'
+  if (alive.length <= 2) return 'impostors'
   return null
 }
 
@@ -72,7 +83,10 @@ export function checkWinner(aliveIds: string[], impostorIds: string[]): Winner {
  */
 export function tallyVotes(votes: Record<string, string>): { outId: string | null; tied: string[] } {
   const counts = new Map<string, number>()
-  for (const target of Object.values(votes)) counts.set(target, (counts.get(target) ?? 0) + 1)
+  for (const [voter, target] of Object.entries(votes)) {
+    if (!voter.trim() || typeof target !== 'string' || !target.trim()) continue
+    counts.set(target, (counts.get(target) ?? 0) + 1)
+  }
   if (counts.size === 0) return { outId: null, tied: [] }
   const top = Math.max(...counts.values())
   const tied = [...counts.entries()].filter(([, n]) => n === top).map(([id]) => id)
