@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'motion/react'
 import { ArrowRight, Coins, Flame, Gavel, GlassWater, Hand, Lightbulb, ShieldAlert, ShieldCheck, X, Zap, type LucideIcon } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import GameShell, { goHome } from '@/components/GameShell'
 import HowToPlay from '@/components/HowToPlay'
 import Sheet from '@/components/Sheet'
@@ -45,19 +45,37 @@ export default function LastSip() {
   const [coinSide, setCoinSide] = useState<CoinSide | null>(null)
   const [flipping, setFlipping] = useState(false)
   const coin = useRef<CoinFlipHandle>(null)
+  const advancing = useRef(false)
+  const revealing = useRef(false)
+  const flipPending = useRef(false)
+  const currentPosition = useRef({ deck, index })
+
+  useLayoutEffect(() => {
+    currentPosition.current = { deck, index }
+    advancing.current = false
+    revealing.current = false
+  }, [deck, index, answerShown])
 
   const card = deck[index % deck.length]
   const t = TYPE[card.type]
+  const isCurrentCard = () => currentPosition.current.deck === deck && currentPosition.current.index === index
 
   const next = (d = 1) => {
-    if (flipping) return
+    if (!isCurrentCard() || flipping || flipPending.current || advancing.current) return
+    let nextDeck = deck
     let i = index + 1
-    if (i >= deck.length) {
-      setDeck(shuffle(lastSipDeck))
+    const wrapped = i >= deck.length
+    if (wrapped) {
+      nextDeck = shuffle(lastSipDeck)
       i = 0
+    }
+    const upcoming = nextDeck[i]
+    if (!upcoming) return
+    advancing.current = true
+    if (wrapped) {
+      setDeck(nextDeck)
       bumpStats({ rounds: 1 })
     }
-    const upcoming = i === 0 ? null : deck[i]
     setDir(d)
     setIndex(i)
     setAnswerShown(false)
@@ -67,7 +85,10 @@ export default function LastSip() {
   }
 
   const onTap = () => {
+    if (!isCurrentCard() || advancing.current) return
     if (card.type === 'trivia' && !answerShown) {
+      if (revealing.current) return
+      revealing.current = true
       setAnswerShown(true)
       feedback('reveal')
       return
@@ -81,13 +102,20 @@ export default function LastSip() {
   }
 
   const doFlip = async () => {
-    if (flipping) return
+    if (!isCurrentCard() || flipping || flipPending.current || advancing.current) return
+    flipPending.current = true
     setFlipping(true)
     feedback('flip')
-    const side = (await coin.current?.flip()) ?? 'heads'
-    setCoinSide(side)
-    setFlipping(false)
-    feedback('success')
+    try {
+      const side = (await coin.current?.flip()) ?? 'heads'
+      setCoinSide(side)
+      feedback('success')
+    } catch {
+      // A failed optional animation must not leave navigation locked.
+    } finally {
+      flipPending.current = false
+      setFlipping(false)
+    }
   }
 
   const rulesBar = rules.length ? (
