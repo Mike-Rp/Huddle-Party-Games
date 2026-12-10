@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useState } from 'react'
 import { GAMES, type GameId } from '@/lib/games'
+import { waitForReady } from '@/lib/splashReadiness'
 
 type Corner = { sx: 1 | -1; sy: 1 | -1; game: GameId }
 
@@ -19,12 +20,6 @@ const EXIT_S = 0.3
 /** Never hold the app hostage to a slow font or asset server. */
 const MAX_MS = 3000
 
-function waitForReady() {
-  const fonts = document.fonts?.ready ?? Promise.resolve()
-  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise<void>((r) => window.addEventListener('load', () => r(), { once: true }))
-  return Promise.all([fonts, loaded])
-}
-
 /** Full-screen loading animation: four friends huddle into the logo, then the app fades in underneath. */
 export default function Splash() {
   const reduce = useReducedMotion()
@@ -32,13 +27,31 @@ export default function Splash() {
   const [visible, setVisible] = useState(true)
 
   useEffect(() => {
-    let alive = true
-    const minimum = new Promise((r) => setTimeout(r, MIN_MS))
-    const ready = Promise.race([waitForReady(), new Promise((r) => setTimeout(r, MAX_MS))])
-    Promise.all([minimum, ready]).then(() => alive && setVisible(false))
-    return () => {
-      alive = false
+    const controller = new AbortController()
+    let active = true
+    let minimumElapsed = false
+    let ready = false
+    const cleanup = () => {
+      active = false
+      clearTimeout(minimum)
+      clearTimeout(maximum)
+      controller.abort()
     }
+    const finish = () => {
+      if (!active || !minimumElapsed || !ready) return
+      cleanup()
+      setVisible(false)
+    }
+    const minimum = setTimeout(() => { minimumElapsed = true; finish() }, MIN_MS)
+    const maximum = setTimeout(() => { ready = true; finish() }, MAX_MS)
+    const onReady = () => {
+      if (!active) return
+      ready = true
+      clearTimeout(maximum)
+      finish()
+    }
+    void waitForReady(controller.signal).then(onReady, onReady)
+    return cleanup
   }, [])
 
   const spring = { type: 'spring' as const, bounce: 0.4, duration: 0.7 }
