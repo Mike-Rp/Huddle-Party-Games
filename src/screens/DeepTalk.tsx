@@ -8,7 +8,8 @@ import AvatarChip from '@/components/AvatarChip'
 import AddPlayer from '@/components/AddPlayer'
 import Segmented from '@/components/Segmented'
 import Chip from '@/components/Chip'
-import { shuffle, useStore } from '@/lib/store'
+import { useStore } from '@/lib/store'
+import { drawDeepTalkQuestion, pickDeepTalkQuestion } from '@/lib/deepTalkSelection'
 import { useHowTo } from '@/lib/useHowTo'
 import { GAMES, gradient } from '@/lib/games'
 import { CATEGORY_ICONS, LEVELS, LEVEL_LABEL, LEVEL_STYLE, NEXT_LEVEL, categoryById, questionById, type Level } from '@/lib/deepTalk'
@@ -109,33 +110,25 @@ export default function DeepTalk() {
   const keyRef = useRef(0)
 
   const pool = useMemo(
-    () => deepTalkQuestions.filter((q) => (cats.length === 0 || cats.includes(q.categoryId)) && (level === 'mixed' || categoryById[q.categoryId].level === level)),
+    () => deepTalkQuestions.filter((q) => categoryById[q.categoryId] && LEVEL_STYLE[categoryById[q.categoryId].level] && (cats.length === 0 || cats.includes(q.categoryId)) && (level === 'mixed' || categoryById[q.categoryId].level === level)),
     [cats, level],
   )
   const jumpNum = Number(jump)
-  const jumpValid = jump === '' || (Number.isInteger(jumpNum) && jumpNum >= 1 && jumpNum <= 200)
+  const jumpQuestion = Number.isSafeInteger(jumpNum) ? questionById[jumpNum] : undefined
+  const jumpValid = jump === '' || !!(jumpQuestion && categoryById[jumpQuestion.categoryId])
+  const questionIds = deepTalkQuestions.filter((q) => categoryById[q.categoryId] && LEVEL_STYLE[categoryById[q.categoryId].level]).map((q) => q.id)
+  const minQuestionId = questionIds.length ? Math.min(...questionIds) : undefined
+  const maxQuestionId = questionIds.length ? Math.max(...questionIds) : undefined
+  const jumpRange = questionIds.length ? `${minQuestionId} to ${maxQuestionId}` : ''
+  const jumpError = questionIds.length ? `Pick a number from ${minQuestionId} to ${maxQuestionId}` : 'No cards match. Try Mixed.'
   const player = players[turn % Math.max(players.length, 1)]
   const enough = players.length >= 2
 
-  const pickFrom = (list: DeepTalkQuestion[]) => {
-    const fresh = list.filter((q) => !used.current.has(q.id) && q.id !== card?.q.id)
-    const src = fresh.length ? fresh : list.filter((q) => q.id !== card?.q.id)
-    return src[Math.floor(Math.random() * src.length)]
-  }
+  // An explicit jump can start outside an empty filter; retain that playable card as a singleton deck.
+  const drawNext = () => drawDeepTalkQuestion(pool.length ? pool : jumpQuestion ? [jumpQuestion] : [], deck.current, used.current, card?.q.id)
 
-  const drawNext = (): DeepTalkQuestion => {
-    let id = deck.current.shift()
-    while (id != null && used.current.has(id)) id = deck.current.shift()
-    if (id == null) {
-      // Deck used up: reshuffle the filtered pool.
-      pool.forEach((q) => used.current.delete(q.id))
-      deck.current = shuffle(pool.map((q) => q.id)).filter((x) => x !== card?.q.id)
-      id = deck.current.shift() ?? pool[0].id
-    }
-    return questionById[id]
-  }
-
-  const show = (q: DeepTalkQuestion, kind: 'card' | 'tap' = 'card') => {
+  const show = (q: DeepTalkQuestion | null | undefined, kind: 'card' | 'tap' = 'card') => {
+    if (!q || !categoryById[q.categoryId]) return
     used.current.add(q.id)
     keyRef.current += 1
     setCard({ q, key: keyRef.current, roundTable: false })
@@ -144,13 +137,15 @@ export default function DeepTalk() {
   }
 
   const start = () => {
+    if (!enough || !jumpValid) return
     used.current = new Set()
-    deck.current = shuffle(pool.map((q) => q.id))
+    deck.current = []
+    const first = jump !== '' ? jumpQuestion : drawDeepTalkQuestion(pool, deck.current, used.current)
+    if (!first) return
     setKeepers([])
     setRound(1)
     setTurn(0)
     setRoundStats({ cards: 0, skips: 0, keepers: 0 })
-    const first = jump && jumpValid ? questionById[jumpNum] : drawNext()
     setPhase('play')
     show(first)
   }
@@ -159,8 +154,10 @@ export default function DeepTalk() {
   // until the filtered pool is exhausted and reshuffled.
   const skip = () => {
     if (!player) return
+    const next = drawNext()
+    if (!next) return
     setRoundStats((s) => ({ ...s, skips: s.skips + 1 }))
-    show(drawNext(), 'tap')
+    show(next, 'tap')
   }
 
   const toggleKeeper = () => {
@@ -173,29 +170,36 @@ export default function DeepTalk() {
 
   const goDeeper = () => {
     if (!card) return
-    const target = NEXT_LEVEL[categoryById[card.q.categoryId].level]
-    const inCats = deepTalkQuestions.filter((q) => categoryById[q.categoryId].level === target && (cats.length === 0 || cats.includes(q.categoryId)))
-    const list = inCats.length ? inCats : deepTalkQuestions.filter((q) => categoryById[q.categoryId].level === target)
-    show(pickFrom(list))
+    const category = categoryById[card.q.categoryId]
+    if (!category) return
+    const target = NEXT_LEVEL[category.level]
+    const inCats = deepTalkQuestions.filter((q) => categoryById[q.categoryId]?.level === target && (cats.length === 0 || cats.includes(q.categoryId)))
+    const list = inCats.length ? inCats : deepTalkQuestions.filter((q) => categoryById[q.categoryId]?.level === target)
+    show(pickDeepTalkQuestion(list, used.current, card.q.id))
   }
 
   const nextPlayer = () => {
+    if (!card || !player) return
     if (turn + 1 >= players.length) {
       bumpStats({ rounds: 1 })
       feedback('success')
       setPhase('summary')
     } else {
+      const next = drawNext()
+      if (!next) return
       setTurn((t) => t + 1)
-      show(drawNext())
+      show(next)
     }
   }
 
   const nextRound = () => {
+    const next = drawNext()
+    if (!next) return
     setRound((r) => r + 1)
     setTurn(0)
     setRoundStats({ cards: 0, skips: 0, keepers: 0 })
     setPhase('play')
-    show(drawNext())
+    show(next)
   }
 
   let body: ReactNode = null
@@ -233,9 +237,9 @@ export default function DeepTalk() {
             </label>
             <div className={`flex h-12 items-center gap-2 rounded-full bg-btn-2 px-4 ring-2 ${jumpValid ? 'ring-transparent focus-within:ring-[#7C4DFF]' : 'ring-[#FF3B30]'}`}>
               <Hash size={16} className="opacity-50" />
-              <input id="jump" inputMode="numeric" type="number" min={1} max={200} value={jump} onChange={(e) => setJump(e.target.value)} placeholder="1 to 200" className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-none [appearance:textfield] placeholder:font-medium placeholder:text-fg-2 [&::-webkit-inner-spin-button]:appearance-none" />
+              <input id="jump" inputMode="numeric" type="number" min={minQuestionId} max={maxQuestionId} value={jump} onChange={(e) => setJump(e.target.value)} placeholder={jumpRange} className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold outline-none [appearance:textfield] placeholder:font-medium placeholder:text-fg-2 [&::-webkit-inner-spin-button]:appearance-none" />
             </div>
-            <p className={`mt-2 text-[12px] ${jumpValid ? 'text-fg-2' : 'text-[#FF3B30]'}`}>{jumpValid ? (jump ? `Starts with card #${jumpNum}` : 'Optional. Jump to one card.') : 'Pick a number from 1 to 200'}</p>
+            <p className={`mt-2 text-[12px] ${jumpValid ? 'text-fg-2' : 'text-[#FF3B30]'}`}>{jumpValid ? (jump ? `Starts with card #${jumpNum}` : 'Optional. Jump to one card.') : jumpError}</p>
           </Panel>
         </div>
         <Panel>
@@ -347,7 +351,9 @@ export default function DeepTalk() {
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {keepers.map((id) => {
               const q = questionById[id]
+              if (!q) return null
               const cat = categoryById[q.categoryId]
+              if (!cat) return null
               const Icon = CATEGORY_ICONS[cat.icon] ?? Layers
               return (
                 <div key={id} className="relative overflow-hidden rounded-[24px] p-5 text-white" style={{ background: LEVEL_STYLE[cat.level].bg }}>

@@ -1,5 +1,5 @@
 import { Angry, Brain, Coffee, HeartHandshake, History, Rocket, Scale, Shuffle, Sparkles, Sprout, type LucideIcon } from 'lucide-react'
-import { deepTalkCategories, deepTalkQuestions, type DeepTalkCategory } from '@/data/deepTalkQuestions'
+import { deepTalkCategories, deepTalkQuestions, type DeepTalkCategory, type DeepTalkQuestion } from '@/data/deepTalkQuestions'
 
 export type Level = DeepTalkCategory['level']
 
@@ -34,4 +34,4 @@ export const LEVEL_STYLE: Record<Level, { bg: string; glowA: string; glowB: stri
 export const NEXT_LEVEL: Record<Level, Level> = { 'warm-up': 'closer', closer: 'deep', deep: 'warm-up' }
 
 export const categoryById = Object.fromEntries(deepTalkCategories.map((c) => [c.id, c])) as Record<string, DeepTalkCategory>
-export const questionById = Object.fromEntries(deepTalkQuestions.map((q) => [q.id, q]))
+export const questionById: Partial<Record<number, DeepTalkQuestion>> = Object.fromEntries(deepTalkQuestions.map((q) => [q.id, q]))
