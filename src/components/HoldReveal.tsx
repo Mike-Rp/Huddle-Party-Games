@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { EyeOff, Fingerprint, Sparkles } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import Button from './Button'
 
 type Props = {
@@ -14,66 +14,107 @@ type Props = {
   contentKey?: string | number
   /** Direction of the swap animation: 1 = new card rises from below, -1 = restored card drops from above. */
   swapDir?: number
-  /** Hold the Spacebar anywhere on the page to reveal. */
+  /** Hold Space on noninteractive page content to reveal. */
   spaceHold?: boolean
 }
 
+type Hold = { kind: 'pointer'; pointerId: number } | { kind: 'keyboard'; code: string; global: boolean }
+const INTERACTIVE = 'input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [tabindex], [role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="textbox"], [role="combobox"], [role="listbox"], [role="slider"], [role="spinbutton"], [role="menuitem"], [role="tab"], [role="treeitem"]'
+
 /** A card whose content is only readable while the button is held down. Releasing blurs it again. */
 export default function HoldReveal({ children, eyebrow, from, to, celebrate, onReveal, contentKey, swapDir = 1, spaceHold }: Props) {
-  const [held, setHeld] = useState(false)
+  const [heldContent, setHeldContent] = useState<{ key: Props['contentKey'] } | null>(null)
+  const held = heldContent !== null && heldContent.key === contentKey
   const reduce = useReducedMotion()
-  const heldRef = useRef(false)
+  const holdRef = useRef<Hold | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
   const onRevealRef = useRef(onReveal)
   onRevealRef.current = onReveal
 
-  const start = () => {
-    if (!heldRef.current) onRevealRef.current?.()
-    heldRef.current = true
-    setHeld(true)
-  }
-  const end = () => {
-    heldRef.current = false
-    setHeld(false)
+  const blocked = useCallback((global = false) => Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"], dialog[open]'))
+    .some((modal) => global || !modal.contains(containerRef.current)), [])
+  const start = useCallback((hold: Hold) => {
+    if (holdRef.current || document.hidden || blocked(hold.kind === 'keyboard' && hold.global)) return
+    holdRef.current = hold
+    setHeldContent({ key: contentKey })
+    onRevealRef.current?.()
+  }, [blocked, contentKey])
+  const end = useCallback(() => {
+    holdRef.current = null
+    setHeldContent(null)
+  }, [])
+  const endPointer = (pointerId: number) => {
+    const hold = holdRef.current
+    if (hold?.kind === 'pointer' && hold.pointerId === pointerId) end()
   }
 
   // A new question always starts hidden.
-  useEffect(() => {
+  useLayoutEffect(() => {
     end()
-  }, [contentKey])
+  }, [contentKey, end])
 
   useEffect(() => {
-    if (!spaceHold) return
-    const isField = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
     const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || isField(e.target)) return
+      const hold = holdRef.current
+      if (hold?.kind === 'keyboard' && (e.code !== hold.code || e.altKey || e.ctrlKey || e.metaKey)) end()
+      if (!spaceHold || e.code !== 'Space' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || blocked(true)) return
+      const target = e.target instanceof Element ? e.target : document.activeElement
+      if (target?.closest(INTERACTIVE)) return
       e.preventDefault()
-      if (!e.repeat) start()
+      if (!e.repeat) start({ kind: 'keyboard', code: 'Space', global: true })
     }
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') end()
+      const hold = holdRef.current
+      if (hold?.kind === 'keyboard' && e.code === hold.code) end()
     }
+    const pointerEnd = (e: PointerEvent) => {
+      const hold = holdRef.current
+      if (hold?.kind === 'pointer' && hold.pointerId === e.pointerId) end()
+    }
+    const focusChanged = () => { if (holdRef.current?.kind === 'keyboard') end() }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
-    window.addEventListener('blur', end)
+    window.addEventListener('pointerup', pointerEnd)
+    window.addEventListener('pointercancel', pointerEnd)
+    document.addEventListener('focusin', focusChanged)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', end)
+      window.removeEventListener('pointerup', pointerEnd)
+      window.removeEventListener('pointercancel', pointerEnd)
+      document.removeEventListener('focusin', focusChanged)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spaceHold])
+  }, [spaceHold, blocked, start, end])
+
+  useLayoutEffect(() => {
+    if (!spaceHold && holdRef.current?.kind === 'keyboard' && holdRef.current.global) end()
+  }, [spaceHold, end])
+
+  useEffect(() => {
+    if (!held) return
+    const check = () => {
+      const hold = holdRef.current
+      if (hold && blocked(hold.kind === 'keyboard' && hold.global)) end()
+    }
+    const observer = new MutationObserver(check)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'open'] })
+    check()
+    return () => observer.disconnect()
+  }, [held, blocked, end])
 
   // Hide the moment the app loses focus (tab switch, app switcher, lock screen).
   useEffect(() => {
     const vis = () => document.hidden && end()
     document.addEventListener('visibilitychange', vis)
     window.addEventListener('pagehide', end)
+    window.addEventListener('blur', end)
     return () => {
       document.removeEventListener('visibilitychange', vis)
       window.removeEventListener('pagehide', end)
+      window.removeEventListener('blur', end)
+      holdRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [end])
 
   const swap = reduce
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.2 } }
@@ -85,7 +126,7 @@ export default function HoldReveal({ children, eyebrow, from, to, celebrate, onR
       }
 
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div ref={containerRef} className="flex w-full flex-col gap-3">
       <div className="relative overflow-hidden rounded-[30px] bg-[#111218] px-7 py-8 text-white shadow-lift">
         <div className="pointer-events-none absolute -bottom-24 -right-16 h-64 w-64 rounded-full opacity-60 dark:opacity-[0.14] blur-3xl" style={{ background: from }} />
         <div className="pointer-events-none absolute -left-20 -top-24 h-52 w-52 rounded-full opacity-25 dark:opacity-[0.14] blur-3xl" style={{ background: to }} />
@@ -136,22 +177,24 @@ export default function HoldReveal({ children, eyebrow, from, to, celebrate, onR
         accent={`linear-gradient(135deg, ${from}, ${to})`}
         icon={Fingerprint}
         onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          start()
+          if (e.button !== 0 || e.isPrimary === false) return
+          try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* Window listeners handle releases if capture is unavailable. */ }
+          start({ kind: 'pointer', pointerId: e.pointerId })
         }}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onLostPointerCapture={end}
+        onPointerUp={(e) => endPointer(e.pointerId)}
+        onPointerCancel={(e) => endPointer(e.pointerId)}
+        onLostPointerCapture={(e) => endPointer(e.pointerId)}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
-          if (spaceHold && e.code === 'Space') return
           if (e.key === ' ' || e.key === 'Enter') {
+            if (e.altKey || e.ctrlKey || e.metaKey) return
             e.preventDefault()
-            if (!e.repeat) start()
+            if (!e.repeat) start({ kind: 'keyboard', code: e.code, global: false })
           }
         }}
         onKeyUp={(e) => {
-          if (!(spaceHold && e.code === 'Space')) end()
+          const hold = holdRef.current
+          if (hold?.kind === 'keyboard' && e.code === hold.code) end()
         }}
         onBlur={end}
         animate={{ scale: held ? 0.96 : 1 }}
