@@ -17,82 +17,12 @@ import ImpostorRoom from './ImpostorRoom'
 import { useStore, type Player } from '@/lib/store'
 import { useHowTo } from '@/lib/useHowTo'
 import { GAMES, gradient } from '@/lib/games'
-import { CATEGORY_ICONS, RANDOM, SURPRISE, allowedCategories, checkWinner, dealRound, maxImpostors, pickImpostors, type Winner } from '@/lib/impostor'
-import type { ImpostorEntry } from '@/data/impostorWords'
+import { CATEGORY_ICONS, RANDOM, SURPRISE, allowedCategories, checkWinner, dealRound, maxImpostors, pickImpostors } from '@/lib/impostor'
+import { DISCUSSION_SECONDS, STORAGE_KEY, loadImpostorState, type State, type Phase, type Mode } from '@/lib/impostorSession'
 import Button from '@/components/Button'
 
 const G = GAMES.impostor
 const ACCENT = gradient(G)
-const DISCUSSION_SECONDS = 180
-const STORAGE_KEY = 'huddle:impostor'
-
-type Phase = 'setup' | 'pass' | 'reveal' | 'countdown' | 'discuss' | 'vote' | 'forgotPick' | 'forgotPass' | 'forgotReveal' | 'verdict' | 'result' | 'winner' | 'scores' | 'room'
-type Mode = 'local' | 'room'
-
-type State = {
-  phase: Phase
-  category: string
-  impostorCount: number
-  timerOn: boolean
-  mode: Mode
-  lineup: Player[]
-  entry: ImpostorEntry | null
-  clues: string[]
-  showCategory: boolean
-  impostorIds: string[]
-  alive: string[]
-  dealIdx: number
-  viewed: boolean
-  starterId: string | null
-  voteRound: number
-  pick: string | null
-  eliminatedId: string | null
-  winner: Winner
-  timerLeft: number
-  scores: Record<string, { name: string; wins: number }>
-  forgotFrom: 'discuss' | 'vote' | null
-  forgotId: string | null
-}
-
-const INITIAL: State = {
-  phase: 'setup',
-  category: RANDOM,
-  impostorCount: 1,
-  timerOn: false,
-  mode: 'local',
-  lineup: [],
-  entry: null,
-  clues: [],
-  showCategory: true,
-  impostorIds: [],
-  alive: [],
-  dealIdx: 0,
-  viewed: false,
-  starterId: null,
-  voteRound: 1,
-  pick: null,
-  eliminatedId: null,
-  winner: null,
-  timerLeft: DISCUSSION_SECONDS,
-  scores: {},
-  forgotFrom: null,
-  forgotId: null,
-}
-
-/** Restores progress after a refresh. Transient screens resolve to their next stable screen. */
-function loadState(): State {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return INITIAL
-    const s = { ...INITIAL, ...(JSON.parse(raw) as Partial<State>) }
-    if (s.phase === 'verdict') s.phase = 'result'
-    if (s.phase === 'countdown') s.phase = 'discuss'
-    return s
-  } catch {
-    return INITIAL
-  }
-}
-
 const STEP: Partial<Record<Phase, number>> = { pass: 0, reveal: 0, countdown: 1, discuss: 1, forgotPick: 1, forgotPass: 1, forgotReveal: 1, vote: 2, verdict: 3, result: 3, winner: 3, scores: 3 }
 
 function Panel({ children }: { children: ReactNode }) {
@@ -196,7 +126,7 @@ function DiscussionTimer({ left, running, onToggle, onReset }: { left: number; r
 export default function Impostor() {
   const { players, feedback, bumpStats, contentMode } = useStore()
   const howto = useHowTo('impostor')
-  const [s, setS] = useState<State>(loadState)
+  const [s, setS] = useState<State>(loadImpostorState)
   const [running, setRunning] = useState(false)
   const patch = (p: Partial<State>) => setS((prev) => ({ ...prev, ...p }))
 
@@ -250,6 +180,7 @@ export default function Impostor() {
       alive: lineup.map((p) => p.id),
       dealIdx: 0,
       viewed: false,
+      starterId: null,
       voteRound: 1,
       pick: null,
       eliminatedId: null,
