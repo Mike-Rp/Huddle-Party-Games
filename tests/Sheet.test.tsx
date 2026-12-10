@@ -216,3 +216,175 @@ describe('Sheet keyboard focus', () => {
     expect(document.activeElement).toBe(element('last'))
   })
 })
+
+type StackOptions = {
+  lowerOpen?: boolean
+  upperOpen?: boolean
+  lowerMounted?: boolean
+  upperMounted?: boolean
+  lowerClose?: () => void
+  upperClose?: () => void
+  strict?: boolean
+}
+
+function renderStack({ lowerOpen = true, upperOpen = true, lowerMounted = true,
+  upperMounted = true, lowerClose, upperClose, strict = false }: StackOptions = {}) {
+  const sheets = <>
+    {lowerMounted && <Sheet key="lower" open={lowerOpen} onClose={lowerClose} label="Lower sheet">
+      <button id="lower-first">Lower first</button><button id="lower-last">Lower last</button>
+    </Sheet>}
+    {upperMounted && <Sheet key="upper" open={upperOpen} onClose={upperClose} label="Upper sheet">
+      <button id="upper-first">Upper first</button><button id="upper-last">Upper last</button>
+    </Sheet>}
+  </>
+  act(() => root.render(strict ? <StrictMode>{sheets}</StrictMode> : sheets))
+}
+
+function escape() {
+  act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })))
+}
+
+describe('Overlapping sheets', () => {
+  it('keeps scrolling locked when the upper sheet closes and restores the original overflow last', () => {
+    document.body.style.overflow = 'scroll'
+    renderStack({ upperOpen: false })
+    element('lower-last').focus()
+    renderStack()
+    expect(document.activeElement).toBe(element('upper-first'))
+    renderStack({ upperOpen: false })
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(element('lower-last'))
+    renderStack({ lowerOpen: false, upperOpen: false })
+    expect(document.body.style.overflow).toBe('scroll')
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('keeps scrolling and focus in the upper sheet when the lower sheet closes first', () => {
+    renderStack({ upperOpen: false })
+    renderStack()
+    element('upper-last').focus()
+    renderStack({ lowerOpen: false })
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(element('upper-last'))
+    renderStack({ lowerOpen: false, upperOpen: false })
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('dispatches Escape to exactly the topmost dismissible sheet', () => {
+    const lowerClose = vi.fn()
+    const upperClose = vi.fn()
+    renderStack({ lowerClose, upperClose })
+    escape()
+    expect(upperClose).toHaveBeenCalledTimes(1)
+    expect(lowerClose).not.toHaveBeenCalled()
+    renderStack({ upperOpen: false, lowerClose, upperClose })
+    escape()
+    expect(lowerClose).toHaveBeenCalledTimes(1)
+    expect(upperClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips non-dismissible sheets when finding the topmost dismissible sheet', () => {
+    const lowerClose = vi.fn()
+    renderStack({ lowerClose })
+    escape()
+    expect(lowerClose).toHaveBeenCalledTimes(1)
+    renderStack({ lowerOpen: false })
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(element('upper-first'))
+    expect(() => escape()).not.toThrow()
+  })
+
+  it('keeps Tab and Shift+Tab inside the upper sheet and resumes the lower trap on close', () => {
+    renderStack()
+    tab(true)
+    expect(document.activeElement).toBe(element('upper-last'))
+    tab()
+    expect(document.activeElement).toBe(element('upper-first'))
+    renderStack({ upperOpen: false })
+    element('lower-first').focus()
+    tab(true)
+    expect(document.activeElement).toBe(element('lower-last'))
+  })
+
+  it('updates callbacks without promoting lower sheets or disturbing focus', () => {
+    const oldLower = vi.fn()
+    const newLower = vi.fn()
+    const oldUpper = vi.fn()
+    const newUpper = vi.fn()
+    renderStack({ lowerClose: oldLower, upperClose: oldUpper })
+    element('upper-last').focus()
+    renderStack({ lowerClose: newLower, upperClose: newUpper })
+    expect(document.activeElement).toBe(element('upper-last'))
+    expect(document.body.style.overflow).toBe('hidden')
+    escape()
+    expect(newUpper).toHaveBeenCalledTimes(1)
+    expect(oldUpper).not.toHaveBeenCalled()
+    expect(oldLower).not.toHaveBeenCalled()
+    expect(newLower).not.toHaveBeenCalled()
+  })
+
+  it('allows only the top backdrop to dismiss its sheet', () => {
+    const lowerClose = vi.fn()
+    const upperClose = vi.fn()
+    renderStack({ lowerClose, upperClose })
+    const backdrops = host.querySelectorAll<HTMLElement>('.absolute')
+    act(() => backdrops[0].click())
+    expect(lowerClose).not.toHaveBeenCalled()
+    act(() => backdrops[1].click())
+    expect(upperClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('cleans up out-of-order unmounts without losing the original overflow priority', () => {
+    const lowerClose = vi.fn()
+    const upperClose = vi.fn()
+    document.body.style.setProperty('overflow', 'auto', 'important')
+    renderStack({ lowerClose, upperClose })
+    renderStack({ lowerMounted: false, lowerClose, upperClose })
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(element('upper-first'))
+    act(() => root.render(null))
+    expect(document.body.style.overflow).toBe('auto')
+    expect(document.body.style.getPropertyPriority('overflow')).toBe('important')
+    expect(document.activeElement).toBe(opener)
+    escape()
+    expect(lowerClose).not.toHaveBeenCalled()
+    expect(upperClose).not.toHaveBeenCalled()
+    expect(tab().defaultPrevented).toBe(false)
+  })
+
+  it('survives Strict Mode replay and repeated simultaneous mounts and unmounts', () => {
+    document.body.style.overflow = 'clip'
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const lowerClose = vi.fn()
+      const upperClose = vi.fn()
+      renderStack({ lowerClose, upperClose, strict: true })
+      expect(document.body.style.overflow).toBe('hidden')
+      expect(document.activeElement).toBe(element('upper-first'))
+      tab(true)
+      expect(document.activeElement).toBe(element('upper-last'))
+      escape()
+      expect(upperClose).toHaveBeenCalledTimes(1)
+      expect(lowerClose).not.toHaveBeenCalled()
+      act(() => root.render(null))
+      expect(document.body.style.overflow).toBe('clip')
+      expect(document.activeElement).toBe(opener)
+      escape()
+      expect(upperClose).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('installs one shared Escape listener and removes it after the final sheet closes', () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
+    renderStack()
+    const keyAdds = add.mock.calls.filter(([type]) => type === 'keydown')
+    expect(keyAdds).toHaveLength(1)
+    renderStack({ upperOpen: false })
+    expect(remove.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(0)
+    renderStack({ lowerOpen: false, upperOpen: false })
+    const keyRemoves = remove.mock.calls.filter(([type]) => type === 'keydown')
+    expect(keyRemoves).toHaveLength(1)
+    expect(keyRemoves[0][1]).toBe(keyAdds[0][1])
+  })
+})

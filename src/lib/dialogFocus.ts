@@ -12,16 +12,26 @@ function focusableChildren(dialog: HTMLElement): HTMLElement[] {
     .sort((a, b) => (a.tabIndex || Infinity) - (b.tabIndex || Infinity))
 }
 
-/** Own focus for a single open lifetime; cleanup restores the opening element. */
-export function manageDialogFocus(dialog: HTMLElement): () => void {
+export function focusDialog(dialog: HTMLElement): void {
+  const doc = dialog.ownerDocument
+  if (!dialog.contains(doc.activeElement)) {
+    (focusableChildren(dialog)[0] ?? dialog).focus({ preventScroll: true })
+  }
+}
+
+/** Own focus for a single open lifetime; stacks can coordinate activation and restoration. */
+export function manageDialogFocus(dialog: HTMLElement, options: {
+  isActive?: () => boolean
+  restoreFocus?: boolean
+} = {}): () => void {
   const doc = dialog.ownerDocument
   const previous = doc.activeElement
   let active = true
   const focus = (element: HTMLElement) => element.focus({ preventScroll: true })
-  if (!dialog.contains(previous)) focus(focusableChildren(dialog)[0] ?? dialog)
+  focusDialog(dialog)
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+    if (options.isActive?.() === false || event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
     const elements = focusableChildren(dialog)
     const first = elements[0]
     const last = elements[elements.length - 1]
@@ -45,6 +55,6 @@ export function manageDialogFocus(dialog: HTMLElement): () => void {
     if (!active) return
     active = false
     doc.removeEventListener('keydown', onKeyDown)
-    if (previous instanceof HTMLElement && previous.isConnected) focus(previous)
+    if (options.restoreFocus !== false && previous instanceof HTMLElement && previous.isConnected) focus(previous)
   }
 }

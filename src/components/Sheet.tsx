@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useMediaQuery } from '@/lib/store'
-import { manageDialogFocus } from '@/lib/dialogFocus'
+import { registerSheet } from '@/lib/sheetStack'
 
 type Props = { open: boolean; onClose?: () => void; children: ReactNode; label: string; className?: string; maxWidth?: number }
 
@@ -9,22 +9,22 @@ export default function Sheet({ open, onClose, children, label, className = '', 
   const desktop = useMediaQuery('(min-width: 640px)')
   const reduce = useReducedMotion()
   const dialogRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  const registrationRef = useRef<ReturnType<typeof registerSheet> | null>(null)
 
   useLayoutEffect(() => {
-    if (open && dialogRef.current) return manageDialogFocus(dialogRef.current)
-  }, [open])
+    onCloseRef.current = onClose
+  })
 
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.()
-    window.addEventListener('keydown', onKey)
+  useLayoutEffect(() => {
+    if (!open || !dialogRef.current) return
+    const registration = registerSheet(dialogRef.current, () => onCloseRef.current)
+    registrationRef.current = registration
     return () => {
-      document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
+      registrationRef.current = null
+      registration.cleanup()
     }
-  }, [open, onClose])
+  }, [open])
 
   const hidden = reduce ? { opacity: 0 } : desktop ? { opacity: 0, scale: 0.94, y: 16, filter: 'blur(6px)' } : { y: '100%' }
   const shown = reduce ? { opacity: 1 } : desktop ? { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' } : { y: 0 }
@@ -39,7 +39,7 @@ export default function Sheet({ open, onClose, children, label, className = '', 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            onClick={onClose}
+            onClick={() => registrationRef.current?.dismiss()}
           />
           <motion.div
             ref={dialogRef}
