@@ -142,7 +142,8 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
         if (config.robots?.index === false) {
           tags.push({ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' }, injectTo: 'head' })
         }
-        if (favicon) {
+        // Preserve explicit document icons instead of appending an outdated default.
+        if (favicon && !/<link\b[^>]*\brel\s*=\s*["'](?:shortcut\s+)?icon["']/i.test(result)) {
           tags.push({ tag: 'link', attrs: { rel: 'icon', href: favicon }, injectTo: 'head' })
         }
         if (title) {
