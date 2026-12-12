@@ -1,2 +1,10 @@
 # AgentPlat packages this default favicon directly from source without LFS hydration.
 favicon.png -filter -diff -merge -text
+
+# Ship home-screen icons directly so deployments never serve LFS pointers.
+apple-touch-icon.png -filter -diff -merge -text
+favicon-32.png -filter -diff -merge -text
+favicon.ico -filter -diff -merge -text
+icon-192.png -filter -diff -merge -text
+icon-512.png -filter -diff -merge -text
+icon-maskable-512.png -filter -diff -merge -text
