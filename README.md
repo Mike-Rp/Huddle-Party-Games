@@ -4,7 +4,7 @@ Party games for one shared phone, built with React 19, TypeScript, Vite 8, Tailw
 
 | Game | How it plays |
 | --- | --- |
-| Who's likely | Read a question privately, point at a player, and flip for the truth. |
+| Who's likely | Read a question privately and pick a player. They can choose Coin Flip, Red or Black, Odd or Even, or let Surprise Me choose for them. |
 | Deep Talk | Take turns answering conversation cards, move between levels, and save keepers. |
 | Impostor | Deal secret roles, share clues, discuss, and vote out the impostors. Private Room is currently a UI preview without a realtime backend. |
 | Last Sip | Trivia, dares, rules, and coin flips, with a non-alcohol mode. |

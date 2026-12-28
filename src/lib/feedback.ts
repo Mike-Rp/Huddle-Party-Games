@@ -1,10 +1,12 @@
-export type FeedbackKind = 'tap' | 'card' | 'flip' | 'success' | 'fail' | 'reveal' | 'thump'
+export type FeedbackKind = 'tap' | 'card' | 'flip' | 'deal' | 'roll' | 'success' | 'fail' | 'reveal' | 'thump'
 
 type SoundContext = { audio: AudioContext; cancelNotes: Set<() => void>; dispose: () => void }
 let soundContext: SoundContext | null = null
 
 const TONES: Record<FeedbackKind, [number, number][]> = {
   tap: [[660, 0.04]],
+  deal: [[1240, 0.04], [860, 0.055], [460, 0.09]],
+  roll: [[210, 0.05], [340, 0.065], [180, 0.08], [290, 0.1], [145, 0.14]],
   card: [
     [520, 0.05],
     [760, 0.06],
@@ -29,6 +31,8 @@ const TONES: Record<FeedbackKind, [number, number][]> = {
 
 const HAPTICS: Record<FeedbackKind, number | number[]> = {
   tap: 8,
+  deal: [10, 90, 22],
+  roll: [12, 35, 10, 60, 12, 90, 20],
   card: 12,
   flip: [6, 40, 6, 40, 6],
   reveal: 10,

@@ -146,7 +146,7 @@ const slides: Slide[] = [
   { title: 'One reader', text: 'One player reads the question in secret.', Art: OneReader },
   { title: 'Point to someone', text: "Point at who fits best. Don't say it out loud.", Art: PointAt },
   { title: 'Hide it from them', text: 'Show the question to everyone except the picked player.', Art: HideIt },
-  { title: 'Call the flip', text: 'The picked player calls it. 50/50.', Art: CallFlip },
+  { title: 'Test your luck', text: 'The picked player chooses Coin Flip, Red or Black, Odd or Even, or Surprise Me. Every call is 50/50.', Art: CallFlip },
   { title: 'Right or haunted', text: 'Call it right and you see the question. Call it wrong and it haunts you.', Art: RightOrHaunted },
 ]
 

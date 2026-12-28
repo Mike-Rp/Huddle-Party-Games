@@ -10,11 +10,11 @@ type Info = { pitch: string; steps: [LucideIcon, string][]; players: string; tim
 
 const INFO: Record<GameId, Info> = {
   'who-likely': {
-    pitch: 'Read it in secret, point at the culprit, and let a coin decide who finds out.',
+    pitch: 'Read it in secret, point at the culprit, and let them try their luck.',
     steps: [
       [Fingerprint, 'Hold to read the question in secret'],
       [Pointer, 'Point at whoever fits best'],
-      [Coins, 'They call the flip to see it'],
+      [Coins, 'They pick a 50/50 game to see it'],
     ],
     players: '3 to 12',
     time: '15 to 30 min',

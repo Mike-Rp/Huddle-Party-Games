@@ -81,6 +81,8 @@ describe('optional sound feedback', () => {
   const tones = {
     tap: [[660, 0.04]], card: [[520, 0.05], [760, 0.06]],
     flip: [[880, 0.03], [990, 0.03], [1100, 0.03]],
+    deal: [[1240, 0.04], [860, 0.055], [460, 0.09]],
+    roll: [[210, 0.05], [340, 0.065], [180, 0.08], [290, 0.1], [145, 0.14]],
     reveal: [[740, 0.08]], success: [[660, 0.08], [880, 0.08], [1320, 0.14]],
     fail: [[320, 0.12], [220, 0.18]], thump: [[70, 0.18]],
   } satisfies Record<import('../src/lib/feedback').FeedbackKind, number[][]>
@@ -240,7 +242,8 @@ describe('optional haptic feedback', () => {
   it('preserves every vibration pattern', () => {
     const vibrate = vi.fn()
     vi.stubGlobal('navigator', { vibrate })
-    const patterns = { tap: 8, card: 12, flip: [6, 40, 6, 40, 6], reveal: 10, success: [16, 50, 24], fail: [40, 40, 40], thump: 14 }
+    const patterns = { tap: 8, card: 12, flip: [6, 40, 6, 40, 6], deal: [10, 90, 22],
+      roll: [12, 35, 10, 60, 12, 90, 20], reveal: 10, success: [16, 50, 24], fail: [40, 40, 40], thump: 14 }
     for (const kind of Object.keys(patterns) as (keyof typeof patterns)[]) {
       feedback.vibrate(kind)
       expect(vibrate).toHaveBeenLastCalledWith(patterns[kind])

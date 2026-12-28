@@ -19,7 +19,7 @@ export const GAMES: Record<GameId, GameMeta> = {
     id: 'who-likely',
     name: "who's likely.",
     navLabel: "Who's likely",
-    description: 'Read it in secret. Point at the culprit. Flip for the truth.',
+    description: 'Read it in secret. Point at the culprit. Play for the truth.',
     play: "play who's likely",
     icon: Users,
     from: '#FF5A4E',

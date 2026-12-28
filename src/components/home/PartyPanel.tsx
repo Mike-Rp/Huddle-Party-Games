@@ -76,8 +76,8 @@ export default function PartyPanel() {
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat icon={Repeat} label="Rounds" value={stats.rounds} tint="linear-gradient(135deg,#2563EB,#7DD3FC)" />
-          <Stat icon={Trophy} label="Flips won" value={stats.flipsWon} tint="linear-gradient(135deg,#10B981,#5EEAD4)" />
-          <Stat icon={Coins} label="Flips lost" value={stats.flipsLost} tint="linear-gradient(135deg,#F59E0B,#FCD34D)" />
+          <Stat icon={Trophy} label="Calls won" value={stats.flipsWon} tint="linear-gradient(135deg,#10B981,#5EEAD4)" />
+          <Stat icon={Coins} label="Calls lost" value={stats.flipsLost} tint="linear-gradient(135deg,#F59E0B,#FCD34D)" />
           <Stat icon={Ghost} label="Haunted" value={haunted.length} tint="linear-gradient(135deg,#7C4DFF,#C084FC)" />
         </div>
       </div>

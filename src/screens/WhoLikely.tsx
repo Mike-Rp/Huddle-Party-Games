@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, EyeOff, Ghost, House, Lock, PartyPopper, RefreshCw, RotateCcw, Sparkles, Undo2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import PassScreen from '@/components/PassScreen'
 import { Eyebrow, Screen, Title } from '@/components/ScreenParts'
 import GameShell, { goHome } from '@/components/GameShell'
@@ -13,7 +13,7 @@ import WhoLikelyPlayers from '@/components/WhoLikelyPlayers'
 import Segmented from '@/components/Segmented'
 import Toggle from '@/components/Toggle'
 import HoldReveal from '@/components/HoldReveal'
-import CoinFlip, { type CoinFlipHandle, type CoinSide } from '@/components/CoinFlip'
+import LuckCall from '@/components/LuckCall'
 import { useStore, type WhoPack } from '@/lib/store'
 import { useHowTo } from '@/lib/useHowTo'
 import { GAMES, gradient } from '@/lib/games'
@@ -45,12 +45,10 @@ export default function WhoLikely() {
   const [prevQuestions, setPrevQuestions] = useState<WhoLikelyQuestion[]>([])
   const [swaps, setSwaps] = useState(0)
   const [swapDir, setSwapDir] = useState(1)
-  const [call, setCall] = useState<CoinSide | null>(null)
-  const [landed, setLanded] = useState<CoinSide | null>(null)
-  const [flipping, setFlipping] = useState(false)
+  const [won, setWon] = useState<boolean | null>(null)
   const [revealWall, setRevealWall] = useState(false)
   const [sessionStart, setSessionStart] = useState(0)
-  const coin = useRef<CoinFlipHandle>(null)
+
 
   const roster = players.filter((p) => !deselected.includes(p.id))
   // One reader per round. Even the shortest game should reach the last player.
@@ -74,8 +72,7 @@ export default function WhoLikely() {
     setSwaps(0)
     setPickedId(null)
     setReadOnce(false)
-    setCall(null)
-    setLanded(null)
+    setWon(null)
     go('pass')
   }
 
@@ -84,15 +81,8 @@ export default function WhoLikely() {
     startRound([roster[0].id])
   }
 
-  const doCall = async (side: CoinSide) => {
-    if (flipping || landed) return
-    setCall(side)
-    setFlipping(true)
-    feedback('flip')
-    const result = (await coin.current?.flip()) ?? side
-    setFlipping(false)
-    setLanded(result)
-    const won = result === side
+  const resolveCall = (won: boolean) => {
+    setWon(won)
     feedback(won ? 'success' : 'fail')
     bumpStats(won ? { flipsWon: 1 } : { flipsLost: 1 })
     if (!won && picked && question) addHaunt({ playerId: picked.id, questionId: question.id, text: question.text })
@@ -128,7 +118,7 @@ export default function WhoLikely() {
     }
   }
 
-  const won = landed != null && landed === call
+
   const hauntsFor = (id: string) => haunted.filter((h) => h.playerId === id)
   const isLast = round + 1 >= totalRounds
 
@@ -306,44 +296,14 @@ export default function WhoLikely() {
     case 'result':
       body = (
         <Screen k={`call-${round}`}>
-          <Eyebrow>{picked?.name}, it's your call</Eyebrow>
-          <Title>{landed ? (won ? 'You called it.' : 'Not this time.') : 'Heads or tails?'}</Title>
-          <p className="mt-2 text-[16px] text-fg-2">{landed ? (won ? 'You get to see the question. Privately.' : 'The question stays a mystery. Spooky.') : 'Call it right to see what they said about you.'}</p>
-          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6">
-            <CoinFlip ref={coin} size={168} from="#FFE29A" to="#F59E0B" />
-            <AnimatePresence mode="wait">
-              {landed ? (
-                <motion.div key="landed" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', bounce: 0.5, duration: 0.5 }} className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[16px] font-bold capitalize ${won ? 'bg-[#34C759] text-white' : 'bg-btn text-btn-fg'}`}>
-                  {won ? <Sparkles size={18} /> : <Ghost size={18} />} {landed}
-                </motion.div>
-              ) : (
-                <motion.div key="choose" exit={{ opacity: 0 }} className="grid w-full grid-cols-2 gap-3">
-                  {(['heads', 'tails'] as const).map((s) => (
-                    <Button
-                      key={s}
-                      variant={call === s ? 'accent' : 'surface'}
-                      accent={ACCENT}
-                      size="lg"
-                      disabled={flipping}
-                      onClick={() => doCall(s)}
-                      className={`!h-20 !rounded-[24px] text-[20px] font-bold capitalize ${flipping && call !== s ? 'opacity-50' : ''}`}
-                    >
-                      {s}
-                    </Button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <LuckCall name={picked?.name ?? ''} onResult={resolveCall} />
         </Screen>
       )
-      actions = landed ? (
+      actions = won !== null ? (
         <Button variant="primary" size="lg" onClick={() => go(won ? 'passPicked' : 'haunted')}>
           {won ? `Pass to ${picked?.name}` : 'Continue'} <ArrowRight size={18} />
         </Button>
-      ) : (
-        <p className="flex h-14 flex-1 items-center justify-center text-[15px] font-medium text-fg-2">{flipping ? 'Flipping...' : `${picked?.name} calls it out loud`}</p>
-      )
+      ) : null
       break
     case 'passPicked':
       if (!picked) break
