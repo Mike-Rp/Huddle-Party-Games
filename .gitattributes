@@ -6,6 +6,11 @@
 # ---------------------------------------------------------------------------
 *.png                filter=lfs diff=lfs merge=lfs -text
 *.jpg                filter=lfs diff=lfs merge=lfs -text
+# Bundle the small game logos directly even when the build skips Git LFS.
+src/assets/who-likely.jpg -filter -diff -merge -text
+src/assets/deep-talk.jpg  -filter -diff -merge -text
+src/assets/impostor.jpg   -filter -diff -merge -text
+src/assets/last-sip.jpg   -filter -diff -merge -text
 *.jpeg               filter=lfs diff=lfs merge=lfs -text
 *.gif                filter=lfs diff=lfs merge=lfs -text
 *.bmp                filter=lfs diff=lfs merge=lfs -text
