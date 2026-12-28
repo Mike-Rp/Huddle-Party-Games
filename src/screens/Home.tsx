@@ -7,7 +7,7 @@ import Occasions from '@/components/home/Occasions'
 import Faq from '@/components/home/Faq'
 import FinalCta from '@/components/home/FinalCta'
 import Logo from '@/components/home/Logo'
-import Button from '@/components/Button'
+import FooterInfo from '@/components/home/FooterInfo'
 import { GAME_ORDER, type GameId } from '@/lib/games'
 
 export default function Home({ onOpen }: { onOpen: (id: GameId) => void }) {
@@ -43,13 +43,7 @@ export default function Home({ onOpen }: { onOpen: (id: GameId) => void }) {
           <span>© {new Date().getFullYear()} Huddle. Play nice.</span>
           <span className="lg:border-l lg:border-sep lg:pl-3">Made by <span className="font-semibold text-fg">Mikhail Respicio</span></span>
         </div>
-        <nav className="flex gap-4 sm:ml-auto" aria-label="Footer">
-          {['Privacy', 'Support', 'About'].map((l) => (
-            <Button key={l} href="#/" variant="ghost" size="sm" className="min-w-11 !px-0 text-[14px] font-medium">
-              {l}
-            </Button>
-          ))}
-        </nav>
+        <FooterInfo />
       </footer>
     </div>
   )
