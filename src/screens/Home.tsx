@@ -39,7 +39,10 @@ export default function Home({ onOpen }: { onOpen: (id: GameId) => void }) {
 
       <footer className="mt-12 flex flex-col items-start gap-3 border-t border-sep py-6 text-[14px] text-fg-2 sm:flex-row sm:items-center md:mt-16">
         <Logo small />
-        <span>© {new Date().getFullYear()} Huddle. Play nice.</span>
+        <div className="flex flex-col gap-1 lg:flex-row lg:gap-3">
+          <span>© {new Date().getFullYear()} Huddle. Play nice.</span>
+          <span className="lg:border-l lg:border-sep lg:pl-3">Made by <span className="font-semibold text-fg">Mikhail Respicio</span></span>
+        </div>
         <nav className="flex gap-4 sm:ml-auto" aria-label="Footer">
           {['Privacy', 'Support', 'About'].map((l) => (
             <Button key={l} href="#/" variant="ghost" size="sm" className="min-w-11 !px-0 text-[14px] font-medium">
