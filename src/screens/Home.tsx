@@ -1,6 +1,5 @@
 import TopBar from '@/components/home/TopBar'
 import GameCard from '@/components/home/GameCard'
-import PartyPanel from '@/components/home/PartyPanel'
 import Marquee from '@/components/home/Marquee'
 import HowItWorks from '@/components/home/HowItWorks'
 import GameDeepDive from '@/components/home/GameDeepDive'
@@ -23,9 +22,6 @@ export default function Home({ onOpen }: { onOpen: (id: GameId) => void }) {
         <GameCard id="deep-talk" onOpen={onOpen} className="lg:col-span-5" />
         <GameCard id="impostor" onOpen={onOpen} className="lg:col-span-5" />
         <GameCard id="last-sip" onOpen={onOpen} className="lg:col-span-7" />
-      </div>
-      <div className="mt-4 md:mt-6">
-        <PartyPanel />
       </div>
 
       <div className="mt-12 flex flex-col gap-12 md:mt-16 md:gap-16">

@@ -3,13 +3,14 @@ import { Check, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useStore } from '@/lib/store'
 import Button from './Button'
+import { MAX_PLAYERS } from '@/lib/players'
 
 export default function AddPlayer() {
   const { addPlayer, players, feedback } = useStore()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
-  const full = players.length >= 12
+  const full = players.length >= MAX_PLAYERS
 
   const submit = () => {
     if (name.trim()) {
@@ -24,7 +25,7 @@ export default function AddPlayer() {
 
   return (
     <AnimatePresence mode="popLayout" initial={false}>
-      {open ? (
+      {open && !full ? (
         <motion.form
           key="form"
           layout

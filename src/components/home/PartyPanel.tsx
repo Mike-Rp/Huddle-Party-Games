@@ -25,8 +25,8 @@ export default function PartyPanel() {
   const { players, removePlayer, haunted, stats, contentMode, setContentMode, haptics, toggleHaptics } = useStore()
   const hauntCount = (id: string) => haunted.filter((h) => h.playerId === id).length
   return (
-    <section id="party" className="scroll-mt-4 rounded-[30px] bg-surface p-5 shadow-soft md:p-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <section className="bg-surface p-4 md:p-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-btn text-btn-fg">
             <Users size={20} strokeWidth={2.3} />
@@ -48,7 +48,7 @@ export default function PartyPanel() {
             { value: 'after-dark', label: 'After Dark', icon: Moon },
           ]}
           full
-          className="h-11 md:w-auto"
+          className="h-11 lg:w-auto [&_button]:px-1 [&_svg]:hidden sm:[&_svg]:block"
         />
       </div>
 

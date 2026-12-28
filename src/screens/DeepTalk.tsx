@@ -383,7 +383,7 @@ export default function DeepTalk() {
 
   return (
     <>
-      <GameShell game={G} onHelp={howto.show} mobileOnlyActions={phase === 'play'} status={phase === 'play' ? `Round ${round}` : undefined} actions={actions}>
+      <GameShell game={G} active={phase === 'play' || phase === 'summary'} onHelp={howto.show} mobileOnlyActions={phase === 'play'} status={phase === 'play' ? `Round ${round}` : undefined} actions={actions}>
         {body}
       </GameShell>
       <HowToPlay game="deep-talk" open={howto.open} onClose={howto.close} />

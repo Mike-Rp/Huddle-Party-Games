@@ -641,7 +641,7 @@ export default function Impostor() {
 
   return (
     <>
-      <GameShell game={G} onHelp={howto.show} progress={step != null ? { total: 4, current: step } : undefined} status={status} actions={actions ?? undefined} mobileOnlyActions={inlineActions}>
+      <GameShell game={G} active={!['setup', 'winner', 'scores', 'room'].includes(s.phase)} onHelp={howto.show} progress={step != null ? { total: 4, current: step } : undefined} status={status} actions={actions ?? undefined} mobileOnlyActions={inlineActions}>
         <AnimatePresence mode="wait">{body}</AnimatePresence>
       </GameShell>
       <AnimatePresence>{verdictPlayer && <Verdict key={s.voteRound} player={verdictPlayer} impostor={s.impostorIds.includes(verdictPlayer.id)} feedback={feedback} onDone={() => patch({ phase: 'result' })} />}</AnimatePresence>

@@ -16,12 +16,20 @@ export const AVATAR_COLORS: [string, string][] = [
   ['#65A30D', '#D9F99D'],
 ]
 
+// Older versions prefilled these four entries. Only retire the untouched demo roster.
 export const DEFAULT_PLAYERS: Player[] = [
   { id: 'p1', name: 'Maya', color: 0 },
   { id: 'p2', name: 'Leo', color: 1 },
   { id: 'p3', name: 'Ava', color: 2 },
   { id: 'p4', name: 'Sam', color: 3 },
 ]
+
+export function restorePlayers(value: unknown): Player[] {
+  const players = normalizePlayers(value)
+  const demo = players.length === DEFAULT_PLAYERS.length && players.every(({ id, name, color }, i) =>
+    id === DEFAULT_PLAYERS[i].id && name === DEFAULT_PLAYERS[i].name && color === DEFAULT_PLAYERS[i].color)
+  return demo ? [] : players
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

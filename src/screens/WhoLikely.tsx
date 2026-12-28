@@ -33,7 +33,7 @@ export default function WhoLikely() {
   const [phase, setPhase] = useState<Phase>('setup')
   const [deselected, setDeselected] = useState<string[]>([])
   const [pack, setPack] = useState<WhoPack>(contentMode === 'family' ? 'family' : 'friends')
-  const [totalRounds, setTotalRounds] = useState(5)
+  const [preferredRounds, setPreferredRounds] = useState(5)
   const [round, setRound] = useState(0)
   const [question, setQuestion] = useState<WhoLikelyQuestion | null>(null)
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -49,6 +49,10 @@ export default function WhoLikely() {
   const coin = useRef<CoinFlipHandle>(null)
 
   const roster = players.filter((p) => !deselected.includes(p.id))
+  // One reader per round. Even the shortest game should reach the last player.
+  const minimumRounds = Math.max(5, roster.length)
+  const totalRounds = Math.max(minimumRounds, preferredRounds)
+  const roundOptions = [minimumRounds, ...[10, 15, 20].filter((n) => n > minimumRounds)]
   const reader = roster.length ? roster[round % roster.length] : undefined
   const picked = players.find((p) => p.id === pickedId)
   const packCount = whoLikelyQuestions.filter((q) => pack === 'friends' || q.pack === 'all').length
@@ -131,15 +135,15 @@ export default function WhoLikely() {
           <p className="mt-2 text-[17px] text-fg-2">{G.description}</p>
 
           <section className="mt-5 rounded-[28px] bg-surface p-5 shadow-soft">
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
               <h2 className="text-[17px] font-bold tracking-[-0.02em]">Who's playing</h2>
-              <span className="text-[13px] font-medium text-fg-2">{roster.length} selected · 3+ needed</span>
+              <span aria-live="polite" className="text-[13px] font-medium text-fg-2">{roster.length} of {players.length} selected · 3+ needed</span>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {players.map((p) => (
                 <AvatarChip key={p.id} player={p} accent={G.from} selected={!deselected.includes(p.id)} onToggle={() => setDeselected((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))} />
               ))}
-              <AddPlayer />
+              <div className="flex sm:col-span-2"><AddPlayer /></div>
             </div>
           </section>
 
@@ -151,8 +155,8 @@ export default function WhoLikely() {
             </div>
             <div className="rounded-[28px] bg-surface p-5 shadow-soft">
               <h2 className="text-[17px] font-bold tracking-[-0.02em]">Rounds</h2>
-              <p className="mb-3 text-[13px] text-fg-2">One question per round</p>
-              <Segmented<number> label="Rounds" full value={totalRounds} onChange={setTotalRounds} options={[5, 10, 15, 20].map((n) => ({ value: n, label: String(n) }))} />
+              <p className="mb-3 text-[13px] text-fg-2">Everyone reads at least once</p>
+              <Segmented<number> label="Rounds" full value={totalRounds} onChange={setPreferredRounds} options={roundOptions.map((n) => ({ value: n, label: String(n) }))} />
             </div>
           </section>
         </Screen>
@@ -233,7 +237,7 @@ export default function WhoLikely() {
               return (
                 <Button key={p.id} variant="tile" selected={on} onClick={() => { setPickedId(p.id); feedback('tap') }} className="gap-3">
                   <Avatar player={p} size={72} />
-                  <span className="text-[17px] font-bold tracking-[-0.02em]">{p.name}</span>
+                  <span className="max-w-full whitespace-normal text-[17px] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{p.name}</span>
                   {on && (
                     <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full text-on-accent" style={{ background: ACCENT }}>
                       <Check size={16} strokeWidth={3} />
@@ -452,7 +456,7 @@ export default function WhoLikely() {
   const step = STEP[phase]
   return (
     <>
-      <GameShell game={G} onHelp={howto.show} mobileOnlyActions={phase === 'read'} progress={step != null ? { total: 6, current: step } : undefined} status={step != null ? `Round ${round + 1} of ${totalRounds}` : undefined} actions={actions}>
+      <GameShell game={G} active={phase !== 'setup' && phase !== 'recap'} onHelp={howto.show} mobileOnlyActions={phase === 'read'} progress={step != null ? { total: 6, current: step } : undefined} status={step != null ? `Round ${round + 1} of ${totalRounds}` : undefined} actions={actions}>
         <AnimatePresence mode="wait">{body}</AnimatePresence>
       </GameShell>
       <HowToPlay game="who-likely" open={howto.open} onClose={howto.close} />

@@ -5,7 +5,7 @@ import type { GameId } from './games'
 import { readMediaQuery, subscribeMediaQuery } from './mediaQuery'
 import { isBoolean, isContentMode, isHowtoPreferences, isPlayers, isThemePreference, readPersistent, writePersistent, type Validator } from './persistence'
 
-import { addNormalizedPlayer, DEFAULT_PLAYERS, normalizePlayers, renameNormalizedPlayer, type Player } from './players'
+import { addNormalizedPlayer, restorePlayers, normalizePlayers, renameNormalizedPlayer, type Player } from './players'
 export { AVATAR_COLORS, avatarGradient, type Player } from './players'
 export type ContentMode = 'family' | 'friends' | 'after-dark'
 export type WhoPack = 'family' | 'friends'
@@ -55,7 +55,7 @@ function usePersistent<T>(key: string, initial: T | (() => T), validate: Validat
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [players, setPlayers] = usePersistent<Player[]>('players', DEFAULT_PLAYERS, isPlayers, (value) => normalizePlayers(value, DEFAULT_PLAYERS))
+  const [players, setPlayers] = usePersistent<Player[]>('players', [], isPlayers, restorePlayers)
   const [themePref, setThemePref] = usePersistent<'light' | 'dark' | null>('themePref', null, isThemePreference)
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
   const theme: 'light' | 'dark' = themePref ?? (systemDark ? 'dark' : 'light')

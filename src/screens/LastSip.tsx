@@ -145,6 +145,7 @@ export default function LastSip() {
   return (
     <>
       <GameShell
+        active={ageVerified}
         game={G}
         onHelp={howto.show}
         status={`Card ${index + 1} of ${deck.length}`}
