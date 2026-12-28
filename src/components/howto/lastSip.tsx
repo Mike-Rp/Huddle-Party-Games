@@ -1,5 +1,6 @@
+import GameTile from '../GameTile'
 import { motion, useReducedMotion } from 'motion/react'
-import { Gavel, GlassWater, ShieldCheck } from 'lucide-react'
+import { Gavel, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import CoinFlip from '../CoinFlip'
 import { GAMES } from '@/lib/games'
@@ -12,7 +13,7 @@ function DrawCard() {
     <Stage accent={A}>
       <FlipStack
         accent={A}
-        back={<GlassWater size={40} className="relative text-white/90" />}
+        back={<GameTile game={A} size={52} />}
         front={
           <>
             <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em]" style={{ color: A.from }}>
@@ -58,9 +59,7 @@ function RulesStick() {
     <Stage accent={A}>
       <div className="flex flex-col items-center gap-5">
         <div className="flex h-14 w-[280px] items-center gap-2 rounded-full bg-white/20 px-2 ring-1 ring-white/30 backdrop-blur-md">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-white/25 text-white">
-            <GlassWater size={18} />
-          </span>
+          <GameTile game={A} size={40} />
           <motion.span
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-bold text-[#1D1D1F] shadow-lift"
             {...loop({ y: [-70, 0, 0, 0], opacity: [0, 1, 1, 0], scale: [0.8, 1, 1, 1] }, { duration: 3, times: [0, 0.18, 0.9, 1], ease: ['backOut', 'linear', 'linear'] }, { y: 0, opacity: 1, scale: 1 })}

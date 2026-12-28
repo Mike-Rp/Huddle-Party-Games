@@ -1,5 +1,6 @@
+import GameTile from '../GameTile'
 import { motion } from 'motion/react'
-import { ChevronsUp, MessageCircle, MessageCircleHeart, SkipForward } from 'lucide-react'
+import { ChevronsUp, MessageCircle, SkipForward } from 'lucide-react'
 import { GAMES } from '@/lib/games'
 import { Dot, FlipStack, Lines, NAMES, Stage, Tile, useLoop, type Slide } from './primitives'
 
@@ -10,7 +11,7 @@ function DrawCard() {
     <Stage accent={A}>
       <FlipStack
         accent={A}
-        back={<MessageCircleHeart size={40} className="relative text-white/90" />}
+        back={<GameTile game={A} size={52} />}
         front={
           <>
             <span className="text-[9px] font-bold uppercase tracking-[0.12em]" style={{ color: A.from }}>
