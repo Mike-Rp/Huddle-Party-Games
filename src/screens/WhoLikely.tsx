@@ -8,6 +8,8 @@ import HowToPlay from '@/components/HowToPlay'
 import Avatar from '@/components/Avatar'
 import AvatarChip from '@/components/AvatarChip'
 import AddPlayer from '@/components/AddPlayer'
+import Sheet from '@/components/Sheet'
+import WhoLikelyPlayers from '@/components/WhoLikelyPlayers'
 import Segmented from '@/components/Segmented'
 import Toggle from '@/components/Toggle'
 import HoldReveal from '@/components/HoldReveal'
@@ -34,7 +36,9 @@ export default function WhoLikely() {
   const [deselected, setDeselected] = useState<string[]>([])
   const [pack, setPack] = useState<WhoPack>(contentMode === 'family' ? 'family' : 'friends')
   const [preferredRounds, setPreferredRounds] = useState(5)
-  const [round, setRound] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [readers, setReaders] = useState<string[]>([])
+  const round = readers.length - 1
   const [question, setQuestion] = useState<WhoLikelyQuestion | null>(null)
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [readOnce, setReadOnce] = useState(false)
@@ -51,9 +55,11 @@ export default function WhoLikely() {
   const roster = players.filter((p) => !deselected.includes(p.id))
   // One reader per round. Even the shortest game should reach the last player.
   const minimumRounds = Math.max(5, roster.length)
-  const totalRounds = Math.max(minimumRounds, preferredRounds)
+  const unread = roster.filter((p) => !readers.includes(p.id))
+  const totalRounds = phase === 'setup' ? Math.max(minimumRounds, preferredRounds)
+    : Math.max(preferredRounds, readers.length + unread.length)
   const roundOptions = [minimumRounds, ...[10, 15, 20].filter((n) => n > minimumRounds)]
-  const reader = roster.length ? roster[round % roster.length] : undefined
+  const reader = roster.find((p) => p.id === readers[round])
   const picked = players.find((p) => p.id === pickedId)
   const packCount = whoLikelyQuestions.filter((q) => pack === 'friends' || q.pack === 'all').length
   const go = (p: Phase) => {
@@ -61,8 +67,8 @@ export default function WhoLikely() {
     setPhase(p)
   }
 
-  const startRound = (r: number) => {
-    setRound(r)
+  const startRound = (nextReaders: string[]) => {
+    setReaders(nextReaders)
     setQuestion(drawWhoLikely(pack))
     setPrevQuestions([])
     setSwaps(0)
@@ -75,7 +81,7 @@ export default function WhoLikely() {
 
   const startGame = () => {
     setSessionStart(haunted.length)
-    startRound(0)
+    startRound([roster[0].id])
   }
 
   const doCall = async (side: CoinSide) => {
@@ -115,7 +121,11 @@ export default function WhoLikely() {
   const nextRound = () => {
     bumpStats({ rounds: 1 })
     if (round + 1 >= totalRounds) go('recap')
-    else startRound(round + 1)
+    else {
+      const current = roster.findIndex((p) => p.id === reader?.id)
+      const next = unread[0] ?? roster[(current + 1) % roster.length]
+      startRound([...readers, next.id])
+    }
   }
 
   const won = landed != null && landed === call
@@ -456,9 +466,20 @@ export default function WhoLikely() {
   const step = STEP[phase]
   return (
     <>
-      <GameShell game={G} active={phase !== 'setup' && phase !== 'recap'} onHelp={howto.show} mobileOnlyActions={phase === 'read'} progress={step != null ? { total: 6, current: step } : undefined} status={step != null ? `Round ${round + 1} of ${totalRounds}` : undefined} actions={actions}>
+      <GameShell game={G} active={phase !== 'setup' && phase !== 'recap'}
+        onEditPlayers={() => setEditing(true)} onEditorBack={editing ? () => setEditing(false) : undefined}
+        onHelp={howto.show} mobileOnlyActions={phase === 'read'} progress={step != null ? { total: 6, current: step } : undefined} status={step != null ? `Round ${round + 1} of ${totalRounds}` : undefined} actions={actions}>
         <AnimatePresence mode="wait">{body}</AnimatePresence>
       </GameShell>
+      <Sheet open={editing} onClose={() => setEditing(false)} label="Edit players">
+        {editing && <WhoLikelyPlayers players={players} excluded={deselected} readerId={reader?.id} pickedId={pickedId}
+          onCancel={() => setEditing(false)}
+          onSave={(updated, excluded) => {
+            store.replacePlayers(updated)
+            setDeselected(excluded)
+            setEditing(false)
+          }} />}
+      </Sheet>
       <HowToPlay game="who-likely" open={howto.open} onClose={howto.close} />
     </>
   )

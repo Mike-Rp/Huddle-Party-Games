@@ -11,6 +11,8 @@ import Button from './Button'
 type Props = {
   game: GameMeta
   active?: boolean
+  onEditPlayers?: () => void
+  onEditorBack?: () => void
   onHelp: () => void
   progress?: { total: number; current: number }
   status?: ReactNode
@@ -26,13 +28,13 @@ export const goHome = () => {
   window.location.hash = '#/'
 }
 
-export default function GameShell({ game, active, onHelp, progress, status, subbar, actions, children, wide, mobileOnlyActions }: Props) {
+export default function GameShell({ game, active, onEditPlayers, onEditorBack, onHelp, progress, status, subbar, actions, children, wide, mobileOnlyActions }: Props) {
   const { sound, toggleSound } = useStore()
   const guard = useContext(GameNavigation)
   const [exit, setExit] = useState<'home' | 'history' | null>(null)
   useLayoutEffect(() => {
     if (!active) return
-    if (guard) guard.current = () => setExit('history')
+    if (guard) guard.current = onEditorBack ?? (() => setExit('history'))
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
@@ -42,7 +44,7 @@ export default function GameShell({ game, active, onHelp, progress, status, subb
       if (guard) guard.current = null
       window.removeEventListener('beforeunload', warn)
     }
-  }, [active, guard])
+  }, [active, guard, onEditorBack])
 
   const leave = () => {
     if (guard) guard.current = null
@@ -79,6 +81,9 @@ export default function GameShell({ game, active, onHelp, progress, status, subb
           <h2 className="text-[24px] font-bold tracking-tight">Leave game?</h2>
           <p className="mb-2 text-fg-2">You’re still in the middle of a game.</p>
           <Button size="lg" onClick={() => setExit(null)}>Keep playing</Button>
+          {onEditPlayers && (
+            <Button variant="secondary" full onClick={() => { setExit(null); onEditPlayers() }}>Edit players</Button>
+          )}
           <Button variant="secondary" full onClick={leave}>Leave game</Button>
         </div>
       </Sheet>

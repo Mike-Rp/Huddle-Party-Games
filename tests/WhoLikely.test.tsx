@@ -2,6 +2,7 @@ import { act, StrictMode, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from '../src/App'
+import userEvent from '@testing-library/user-event'
 import { DEFAULT_PLAYERS, normalizePlayers, restorePlayers } from '../src/lib/players'
 
 vi.mock('@/components/Splash', () => ({ default: () => null }))
@@ -59,6 +60,33 @@ it.each([7, 12])('offers enough rounds for all %i selected readers', (count) => 
   expect(host.textContent).toContain("I'm Guest 1")
 })
 
+it('edits the active roster without restarting or dropping the reader', async () => {
+  render(5)
+  click('Start 5 rounds')
+  click('Back to home')
+  click('Edit players')
+  const user = userEvent.setup()
+  expect(host.querySelector<HTMLButtonElement>('[aria-label="Include Guest 1"]')?.disabled).toBe(true)
+  click('Include Guest 2')
+  click('Include Guest 3')
+  click('Include Guest 4')
+  expect(Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Save changes')?.disabled).toBe(true)
+  click('Cancel')
+  click('Back to home')
+  click('Edit players')
+  expect(host.textContent).toContain('5 selected')
+  const first = host.querySelector<HTMLInputElement>('[aria-label="Rename Guest 1"]')!
+  await act(async () => {
+    await user.clear(first)
+    await user.type(first, 'Alex')
+    await user.type(host.querySelector<HTMLInputElement>('[aria-label="New player name"]')!, 'Jordan')
+  })
+  click('Save changes')
+  expect(host.textContent).toContain('Round 1 of 6')
+  expect(host.textContent).toContain("I'm Alex")
+  expect(localStorage.getItem('huddle:players')).toContain('Jordan')
+})
+
 it('keeps the reader after cancelling both Back controls and allows a confirmed exit', async () => {
   render(7)
   click('Guest 1')
@@ -71,7 +99,9 @@ it('keeps the reader after cancelling both Back controls and allows a confirmed 
     history.back()
     await changed
   })
-  click('Keep playing')
+  click('Edit players')
+  click('Include Guest 1')
+  click('Save changes')
   expect(location.hash).toBe('#/who-likely')
   expect(host.textContent).toContain("I'm Guest 2")
   click('Back to home')
