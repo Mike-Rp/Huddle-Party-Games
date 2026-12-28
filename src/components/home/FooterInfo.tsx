@@ -62,7 +62,7 @@ function About() {
       </ul>
       <div className="mt-6 border-t border-sep pt-4">
         <p>Made by <strong className="font-semibold text-fg">Mikhail Respicio</strong></p>
-        <p className="mt-1 text-[14px]">Started in Figma Make and built with React and TypeScript.</p>
+        <p className="mt-1 text-[14px]">Started in Figma and built with React and TypeScript.</p>
       </div>
     </>
   )

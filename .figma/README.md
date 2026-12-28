@@ -1,13 +1,9 @@
-# Figma Make and Code Layers files
+# Figma project files
 
-This directory contains scripts, configuration, and generated files that Figma
-Make and Code Layers use to install dependencies, run your app, build previews,
-and publish your site.
+This directory contains scripts and configuration that Figma uses to install
+dependencies, run the app, build previews, and publish the site.
 
-Commit this directory to your repository so Figma Make and Code Layers can reuse
-it the next time this repository is imported and start your preview server right
-away, without setting up the project from scratch.
+Keep these files in the repository so Figma can reuse the project settings
+when you import it again.
 
-To learn more about these files, see
-[Use Git with Figma Make and code layers](https://help.figma.com/hc/en-us/articles/44220165255063-Use-Git-with-Figma-Make-and-code-layers#h_01M5X47F86RN1RW0F8565KZHB8)
-in the Figma Help Center.
+Learn more in the [Figma Help Center](https://help.figma.com/hc/en-us/articles/44220165255063).

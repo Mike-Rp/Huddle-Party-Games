@@ -1,6 +1,6 @@
 # Huddle
 
-Party games for one shared phone, built with React 19, TypeScript, Vite 8, Tailwind CSS 4, and Motion. Originally exported from Figma Make.
+Party games for one shared phone, built with React 19, TypeScript, Vite 8, Tailwind CSS 4, and Motion. Originally exported from Figma.
 
 | Game | How it plays |
 | --- | --- |
@@ -25,7 +25,7 @@ pnpm --ignore-workspace install --frozen-lockfile
 pnpm --ignore-workspace run dev
 ```
 
-Development defaults to [http://localhost:8443](http://localhost:8443), with hot reload. `PORT` overrides the port; `FIGMA_DEV_SERVER_HOST` overrides the default `0.0.0.0` host. In Figma Make, use the existing preview server instead of starting a second copy.
+Development defaults to [http://localhost:8443](http://localhost:8443), with hot reload. `PORT` overrides the port; `FIGMA_DEV_SERVER_HOST` overrides the default `0.0.0.0` host. In Figma, use the existing preview server instead of starting a second copy.
 
 ```sh
 pnpm --ignore-workspace run build
@@ -58,7 +58,7 @@ Browser storage is scoped to the site's origin, with no account synchronization:
 - `sessionStorage` stores Impostor progress under `huddle:impostor`. Valid progress restores after refresh with the discussion timer paused; invalid or incompatible saves return to setup. This storage belongs to the browser tab's session.
 - Shared statistics, haunted cards, how-to seen flags, and Who's likely question history live in memory and reset on reload. Deep Talk and Last Sip progress also resets when their screen unmounts.
 
-## Figma Make configuration
+## Figma configuration
 
 Keep `.figma/`: [vite.config.ts](vite.config.ts) imports [.figma/make/site.json](.figma/make/site.json) for HTML metadata and robots settings, alongside checked-in preview helpers. The current site configuration disables search indexing. `FIGMA_PUBLIC_URL`, when supplied, sets the asset base URL; local use defaults to `/` and needs no Figma sign-in or secrets.
 
