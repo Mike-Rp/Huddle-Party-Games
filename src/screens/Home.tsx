@@ -41,7 +41,7 @@ export default function Home({ onOpen }: { onOpen: (id: GameId) => void }) {
         <Logo small />
         <div className="flex flex-col gap-1 lg:flex-row lg:gap-3">
           <span>© {new Date().getFullYear()} Huddle. Play nice.</span>
-          <span className="lg:border-l lg:border-sep lg:pl-3">Made by <span className="font-semibold text-fg">Mikhail Respicio</span></span>
+          <span className="dark:text-white lg:border-l lg:border-sep lg:pl-3">Made by <span className="font-semibold text-fg dark:text-white">Mikhail Respicio</span></span>
         </div>
         <FooterInfo />
       </footer>
